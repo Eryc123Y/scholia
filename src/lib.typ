@@ -147,8 +147,42 @@
     top: 2cm, bottom: 2.3cm,
   )
 
+  // Walk an inline equation's AST to detect stacked fractions (`math.frac`)
+  // without relying on `repr()` string formatting.
+  let has-frac(node) = {
+    if type(node) == content {
+      if node.func() == math.frac { return true }
+      for v in node.fields().values() {
+        if has-frac(v) { return true }
+      }
+      false
+    } else if type(node) == array {
+      node.any(has-frac)
+    } else if type(node) == dictionary {
+      node.values().any(has-frac)
+    } else {
+      false
+    }
+  }
+
   set text(font: (..f.body, ..f.cjk), size: 11pt, fill: p.ink, lang: "en")
   show math.equation: set text(font: f.math)
+  // Size inline equations containing fractions by glyph bounds so tall stacked
+  // fractions do not collide with adjacent lines, while preserving display math
+  // and any non-default `text(top-edge/bottom-edge)` overrides.
+  show math.equation.where(block: false): it => {
+    if has-frac(it.body) {
+      context {
+        set text(
+          top-edge: if text.top-edge == "cap-height" { "bounds" } else { text.top-edge },
+          bottom-edge: if text.bottom-edge == "baseline" { "bounds" } else { text.bottom-edge },
+        )
+        it
+      }
+    } else {
+      it
+    }
+  }
   show raw: set text(font: f.mono)
   set par(
     justify: true,
@@ -156,6 +190,7 @@
     first-line-indent: if prose == "book" { 1.2em } else { 0pt },
     spacing: if prose == "book" { 0.7em } else { 0.95em },
   )
+  show table: set par(justify: false)
   set heading(numbering: "1.1")
 
   // section: number + title over a rule; reset the per-section knot counter

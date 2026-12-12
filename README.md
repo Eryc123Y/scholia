@@ -43,6 +43,9 @@ middle slot is a small **tag** — a source or claim-ID, styled by `label-it`:
 Compile [`examples/example.typ`](examples/example.typ) to see every device in one
 mini-chapter. It defaults to the light `notes` theme; uncomment the `theme: "dark"`
 or `prose: "book"` line at the top to see the other modes.
+[`examples/inline-frac-table.typ`](examples/inline-frac-table.typ) is a compact
+regression example covering inline-fraction line spacing, display math, and
+non-justified table typography.
 
 ## The toolkit
 
@@ -68,6 +71,13 @@ or `prose: "book"` line at the top to see the other modes.
 | `prose` | `"notes"` (default) · `"book"` | notes = no indent + paragraph spacing; book = first-line indent + tight |
 | `paper` | `"a4"` (default) · `"us-letter"` · … | page size |
 | `fonts` | dict overriding `default-fonts` | e.g. `(heading: ("Gill Sans",))` |
+
+By default, Scholia expands line bounds (`top-edge: "bounds"`, `bottom-edge: "bounds"`)
+on inline equations that contain stacked fractions so adjacent lines do not overlap,
+while leaving display equations and custom `text` edge overrides intact. Tables also
+disable paragraph justification (`show table: set par(justify: false)`) so narrow cells
+stay ragged-right instead of stretching; override locally or globally with
+`#show table: set par(justify: true)`.
 
 | Light | Dark |
 |:---:|:---:|

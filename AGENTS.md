@@ -16,16 +16,16 @@ no separate pull request is needed for it.
 Recorded 2026-12-05 for whenever the package is revisited for a `0.1.1` or `1.0`
 release (current `0.1.0` works well in daily use):
 
-1. **Inline-fraction line spacing and table alignment (`src/lib.typ`)**
-   - Typst sizes inline equations by text edges (cap height to baseline), so tall
-     `STIX Two Math` fractions in the narrow marginalia column can overlap across
-     adjacent lines.
-   - Workaround validated in downstream course workbooks: apply
-     `set text(top-edge: "bounds", bottom-edge: "bounds")` only on inline
-     `math.equation` elements whose `repr(it.body)` contains `frac(`, and set
-     `#show table: set par(justify: false)` so justified prose does not stretch
-     table cells.
-   - Add a regression test/example in `examples/` alongside the fix.
+1. **Inline-fraction line spacing and table alignment (`src/lib.typ`) (done)**
+   - Implemented in `src/lib.typ`: inline `math.equation.where(block: false)`
+     elements whose AST contains `math.frac` automatically set
+     `text(top-edge: "bounds", bottom-edge: "bounds")` when the active text
+     edges are still at Typst's defaults (`"cap-height"` / `"baseline"`),
+     leaving display math (`block: true`) and user edge overrides intact.
+   - Added `show table: set par(justify: false)` as a default so justified body
+     prose does not stretch narrow table cells while keeping user overrides
+     straightforward.
+   - Added regression example [`examples/inline-frac-table.typ`](examples/inline-frac-table.typ).
 
 2. **Complete font theming (`src/lib.typ`, `src/theorems.typ`, `src/visual.typ`)**
    - `scholia(fonts: ...)` currently only reaches body, math, headings, and the
@@ -45,4 +45,5 @@ release (current `0.1.0` works well in daily use):
 
 5. **Next Typst Universe release**
    - Bundle the `37e167f` metadata update (`EY2234 <@Eryc123Y>` in `typst.toml`,
-     cleaned `LICENSE`) with the next substantive release PR to `typst/packages`.
+     cleaned `LICENSE`) and the core inline-fraction / table defaults with the
+     next substantive release PR to `typst/packages`.
