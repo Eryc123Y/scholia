@@ -10,7 +10,7 @@ keywords = ["notes", "study", "theorem", "active-recall", "mathematics"]
 categories = ["book", "components"]
 disciplines = ["computer-science", "mathematics", "education"]
 compiler = "0.13.0"
-exclude = ["examples", "skill", "gallery", "AGENTS.md"]
+exclude = ["examples", "skill", "gallery", "scripts", "AGENTS.md"]
 
 [template]
 path = "template"
