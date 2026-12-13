@@ -66,7 +66,14 @@ another heading, while this level-3 heading runs smoothly into its paragraph.
 == Run-in after a `#set` scope
 
 Even after a local `#set` rule wraps the remainder of the document in a `styled`
-node, level-2 headings continue to run into regular paragraphs cleanly.
+node, level-2 headings continue to run into regular paragraphs cleanly, and
+labelled styled spans such as #text(fill: rgb("#2F5EA8"))[anchor one] <lbl:one>
+remain intact for #link(<lbl:one>)[internal links].
+
+== Labelled span inside a regular paragraph
+
+Here is a labelled styled span in a plain paragraph: #text(fill: rgb("#B45309"))[anchor two]<lbl:two>,
+verified by #link(<lbl:two>)[jumping back to anchor two] alongside #link(<lbl:one>)[anchor one].
 
 == Before a table
 
@@ -110,3 +117,27 @@ $ sum_(k=1)^n 1/k^2 <= 2 - 1/n. $
 ) <fig:sample>
 
 == Trailing heading at end of document
+
+= Downstream Heading Show-Rule Priority
+
+#{
+  show heading.where(level: 2): it => block(
+    above: 10pt, below: 4pt,
+    fill: luma(242), inset: (x: 6pt, y: 3pt), radius: 2pt,
+  )[*Custom H2:* #it.body]
+
+  [
+    == Custom rule before a paragraph
+
+    A downstream `#show heading.where(level: 2)` rule keeps priority over
+    Scholia's default run-in rule when followed by a paragraph.
+
+    == Custom rule before a table
+
+    #table(
+      columns: (auto, 1fr),
+      stroke: none,
+      [Priority], [Matches standalone headings consistently with paragraph headings.],
+    )
+  ]
+}

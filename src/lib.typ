@@ -185,11 +185,14 @@
 #let _parbreak-func = parbreak().func()
 #let _styled-func = text(fill: black)[a].func()
 #let _context-func = (context none).func()
+#let _runin-active = state("scholia-runin-active", false)
 
 #let _inline-funcs = (
   text, smartquote, emph, strong, underline, strike, highlight,
   overline, smallcaps, sub, super, ref, cite, link, footnote, box, h, linebreak,
 )
+
+#let _has-label(node) = type(node) == content and node.at("label", default: none) != none
 
 #let _last-char(node) = {
   if type(node) != content { return none }
@@ -221,35 +224,38 @@
   type(node) == content and node.func() == metadata and node.value == "scholia-inline"
 )
 
-#let _is-inline-start(node) = {
+#let _is-inline-atom(node) = {
   if type(node) != content { return false }
   if _is-inline-marker(node) { return true }
   let f = node.func()
   if f in _inline-funcs { return true }
   if f == math.equation { return not node.at("block", default: false) }
   if f == raw { return not node.at("block", default: false) }
-  if f == _styled-func {
-    let ch = node.child
-    if ch.func() == _seq-func {
-      let parts = ch.children
-      parts.len() > 0 and parts.any(_is-inline-start) and parts.all(
-        c => c.func() in (_space-func, metadata, _context-func) or _is-inline-start(c)
-      )
-    } else {
-      _is-inline-start(ch)
-    }
-  } else {
-    false
-  }
+  false
 }
 
+// True iff every leaf in `node` can sit inside a single paragraph (no parbreak
+// and no block-level element).
 #let _is-para-part(node) = {
   if type(node) != content { return false }
+  if _is-inline-atom(node) { return true }
   let f = node.func()
   if f in (_space-func, metadata, _context-func) { return true }
-  if _is-inline-start(node) { return true }
+  if f == _seq-func { return node.children.all(_is-para-part) }
+  if f == _styled-func { return _is-para-part(node.child) }
+  false
+}
+
+// True iff `node` starts visible inline paragraph content.
+#let _is-inline-start(node) = {
+  if type(node) != content { return false }
+  if _is-inline-atom(node) { return true }
+  let f = node.func()
   if f == _seq-func {
-    node.children.all(_is-para-part)
+    let parts = node.children
+    parts.len() > 0 and parts.all(_is-para-part) and parts.any(_is-inline-start)
+  } else if f == _styled-func {
+    _is-para-part(node.child) and _is-inline-start(node.child)
   } else {
     false
   }
@@ -257,11 +263,13 @@
 
 #let _heading-level(node) = node.at("level", default: node.at("depth", default: 1))
 
+// Flatten only unlabelled nested sequences so `#include` streams merge smoothly
+// while any label attached to a sequence is strictly preserved.
 #let _flatten-seq(node) = {
-  if type(node) == content and node.func() == _seq-func {
+  if type(node) == content and node.func() == _seq-func and not _has-label(node) {
     let out = ()
     for ch in node.children {
-      if ch.func() == _seq-func {
+      if ch.func() == _seq-func and not _has-label(ch) {
         out += _flatten-seq(ch)
       } else {
         out.push(ch)
@@ -273,19 +281,29 @@
   }
 }
 
-// Merge level-2 and level-3 headings with an immediately following inline
-// paragraph while leaving headings before blocks (lists, tables, figures,
-// display math, raw blocks, callouts, or other headings) as standalone blocks.
-#let _apply-runin(node, render-h2, render-h3) = {
-  if type(node) != content { return node }
+// Merge explicit level-2 and level-3 headings with an immediately following
+// inline paragraph while leaving headings before blocks (lists, tables,
+// figures, display math, raw blocks, callouts, or other headings) as standalone
+// sticky blocks. Signals run-in rendering to the outer default heading show
+// rule via `_runin-active` so downstream user `#show heading` rules always keep
+// priority. Returns `(changed, content)` and never unwraps or reconstructs a
+// labelled `styled` or `sequence` node.
+#let _apply-runin-step(node) = {
+  if type(node) != content or _has-label(node) { return (false, node) }
   let f = node.func()
   if f == _styled-func {
-    return f(_apply-runin(node.child, render-h2, render-h3), node.styles)
+    let (changed, new-child) = _apply-runin-step(node.child)
+    if changed {
+      return (true, f(new-child, node.styles))
+    } else {
+      return (false, node)
+    }
   }
-  if f != _seq-func { return node }
+  if f != _seq-func { return (false, node) }
 
   let items = _flatten-seq(node)
   let out = ()
+  let changed = false
   let i = 0
   let n = items.len()
   while i < n {
@@ -304,30 +322,37 @@
           k += 1
         }
         let above = if lvl == 2 { 11pt } else { 8pt }
-        let renderer = if lvl == 2 { render-h2 } else { render-h3 }
         out.push(parbreak())
         out.push(v(above, weak: true))
         out.push({
           set par(first-line-indent: 0pt)
-          {
-            show heading.where(level: lvl): renderer
-            cur
-          }
-          para.join()
+          _runin-active.update(true)
+          cur
+          _runin-active.update(false)
+          _seq-func(para)
         })
+        changed = true
         i = k
         continue
       }
     }
-    if cur.func() == _styled-func {
-      out.push(cur.func()(_apply-runin(cur.child, render-h2, render-h3), cur.styles))
+    if cur.func() == _styled-func and not _has-label(cur) {
+      let (sub-changed, new-child) = _apply-runin-step(cur.child)
+      if sub-changed {
+        out.push(cur.func()(new-child, cur.styles))
+        changed = true
+      } else {
+        out.push(cur)
+      }
     } else {
       out.push(cur)
     }
     i += 1
   }
-  out.join()
+  if changed { (true, _seq-func(out)) } else { (false, node) }
 }
+
+#let _apply-runin(node) = _apply-runin-step(node).at(1)
 
 // ===========================================================================
 //  THE DOCUMENT WRAPPER
@@ -336,7 +361,7 @@
 // prose:  "notes" (no indent, para spacing) | "book" (first-line indent, tight)
 // layout: "marginalia" (default right margin column) | "wide" / "workbook"
 // margin: auto (layout default) | custom page margin (applied in wide/workbook)
-// header: none (default) | content/string or (palette, fonts) => content
+// header: auto (inherit outer page header) | none (suppress) | content/string or (palette, fonts) => content
 // fonts:  overrides merged over `default-fonts`
 #let scholia(
   theme: "light",
@@ -344,13 +369,25 @@
   paper: "a4",
   layout: "marginalia",
   margin: auto,
-  header: none,
+  header: auto,
   fonts: none,
   body,
 ) = {
   assert(
+    theme in palettes,
+    message: "scholia: `theme` must be \"light\" or \"dark\"",
+  )
+  assert(
+    prose in ("notes", "book"),
+    message: "scholia: `prose` must be \"notes\" or \"book\"",
+  )
+  assert(
     layout in ("marginalia", "wide", "workbook"),
     message: "scholia: `layout` must be \"marginalia\", \"wide\", or \"workbook\"",
+  )
+  assert(
+    header == auto or header == none or type(header) in (content, str, function),
+    message: "scholia: `header` must be auto, none, content, string, or a `(palette, fonts) => content` function",
   )
   let p = palettes.at(theme)
   let f = resolve-fonts(fonts)
@@ -362,8 +399,24 @@
   active-fonts.update(f)
   active-layout.update(if is-wide { "wide" } else { "marginalia" })
 
-  let page-header = if header != none {
-    context {
+  let page-args = (
+    paper: paper,
+    fill: p.bg,
+    footer: context {
+      set text(font: sfont, size: 0.8em, fill: p.muted)
+      align(right)[#counter(page).display()]
+    },
+  )
+  if is-wide {
+    page-args.insert(
+      "margin",
+      if margin == auto { (x: 2cm, top: 2.2cm, bottom: 2.2cm) } else { margin },
+    )
+  }
+  if header == none {
+    page-args.insert("header", none)
+  } else if header != auto {
+    page-args.insert("header", context {
       let cp = active.get()
       let cf = active-fonts.get()
       set text(font: (..cf.sans, ..cf.cjk), size: 0.82em, fill: cp.muted)
@@ -373,27 +426,9 @@
         #v(3pt)
         #line(length: 100%, stroke: 0.4pt + cp.hairline)
       ]
-    }
-  } else {
-    auto
+    })
   }
-
-  let page-margin = if is-wide {
-    if margin == auto { (x: 2cm, top: 2.2cm, bottom: 2.2cm) } else { margin }
-  } else {
-    auto
-  }
-
-  set page(
-    paper: paper,
-    fill: p.bg,
-    margin: page-margin,
-    header: page-header,
-    footer: context {
-      set text(font: sfont, size: 0.8em, fill: p.muted)
-      align(right)[#counter(page).display()]
-    },
-  )
+  set page(..page-args)
   show: doc => if is-wide {
     doc
   } else {
@@ -465,43 +500,49 @@
     ]
   }
 
-  // Fallback standalone styles for level-2 and level-3 headings when followed
-  // by a non-paragraph block or placed inside nested containers.
-  show heading.where(level: 2): it => block(above: 11pt, below: 0.5em, sticky: true, {
-    text(font: hfont, weight: "bold", fill: p.def, {
-      if it.numbering != none {
-        counter(heading).display(it.numbering)
-        [ ]
-      }
-      it.body
-    })
-  })
-  show heading.where(level: 3): it => block(above: 8pt, below: 0.5em, sticky: true)[
-    #text(font: sfont, weight: "bold", fill: p.thm)[#it.body]
-  ]
-
-  // Inline run-in renderers used by `_apply-runin` when followed by a paragraph.
-  let render-runin-h2(it) = {
-    let punct = if _ends-with-punct(it.body) { none } else { [.] }
-    text(font: hfont, weight: "bold", fill: p.def, {
-      if it.numbering != none {
-        counter(heading).display(it.numbering)
-        [ ]
-      }
-      it.body
-      punct
-    })
-    h(0.5em)
+  // Level-2 and level-3 headings: outer show rules dispatch between inline
+  // run-in rendering (signalled by `_runin-active` when followed by a
+  // paragraph) and standalone sticky-block rendering, so downstream user
+  // `#show heading.where(level: 2/3)` rules consistently take priority.
+  show heading.where(level: 2): it => context {
+    if _runin-active.get() {
+      let punct = if _ends-with-punct(it.body) { none } else { [.] }
+      text(font: hfont, weight: "bold", fill: p.def, {
+        if it.numbering != none {
+          counter(heading).display(it.numbering)
+          [ ]
+        }
+        it.body
+        punct
+      })
+      h(0.5em)
+    } else {
+      block(above: 11pt, below: 0.5em, sticky: true, {
+        text(font: hfont, weight: "bold", fill: p.def, {
+          if it.numbering != none {
+            counter(heading).display(it.numbering)
+            [ ]
+          }
+          it.body
+        })
+      })
+    }
   }
-  let render-runin-h3(it) = {
-    let punct = if _ends-with-punct(it.body) { none } else { [.] }
-    text(font: sfont, weight: "bold", fill: p.thm, {
-      it.body
-      punct
-    })
-    h(0.5em)
+  show heading.where(level: 3): it => context {
+    if _runin-active.get() {
+      let punct = if _ends-with-punct(it.body) { none } else { [.] }
+      text(font: sfont, weight: "bold", fill: p.thm, {
+        it.body
+        punct
+      })
+      h(0.5em)
+    } else {
+      block(above: 8pt, below: 0.5em, sticky: true)[
+        #text(font: sfont, weight: "bold", fill: p.thm)[#it.body]
+      ]
+    }
   }
 
   show: theorem-rules
-  _apply-runin(body, render-runin-h2, render-runin-h3)
+  _apply-runin(body)
 }

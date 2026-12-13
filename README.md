@@ -75,7 +75,7 @@ examples cover specific features:
 | `paper` | `"a4"` (default) · `"us-letter"` · … | page size |
 | `layout` | `"marginalia"` (default) · `"wide"` / `"workbook"` | `"marginalia"` reserves the right margin column; `"wide"` / `"workbook"` disables it for symmetric full-width pages |
 | `margin` | `auto` (default) · Typst page margin | overrides page margins in `"wide"` / `"workbook"` mode (default `(x: 2cm, top: 2.2cm, bottom: 2.2cm)`) |
-| `header` | `none` (default) · content, string, or `(palette, fonts) => content` | theme-aware running header above a subtle hairline (suppressed on `cover` pages) |
+| `header` | `auto` (default) · `none` · content, string, or `(palette, fonts) => content` | `auto` preserves any outer `#set page(header: …)`; `none` suppresses headers; custom values render a theme-aware running header above a subtle hairline (always hidden on `cover` pages) |
 | `fonts` | dict overriding `default-fonts` | e.g. `(heading: ("Gill Sans",), sans: "Helvetica")`; propagates via state to every component |
 
 By default, Scholia expands line bounds (`top-edge: "bounds"`, `bottom-edge: "bounds"`)
@@ -91,7 +91,10 @@ the heading already ends with `.`, `?`, `!`, `:`, or `;`), while keeping full nu
 native `@label` cross-references, and `outline()` visibility. When followed by a
 non-paragraph block (another heading, list, enumeration, table, figure, theorem knot,
 callout, display equation, or raw block), they automatically fall back to standalone
-sticky block headings.
+sticky block headings. Downstream `#show heading.where(level: 2)` / `level: 3` rules
+consistently take priority over Scholia's default run-in rules; headings shifted into
+level 2 or 3 only via `set heading(offset: …)` fall back safely to standalone sticky
+blocks.
 
 For workbook scaffolds, `answer[…]` and `solution[…]` are provided as thin semantic
 aliases over `yourturn(body, title: …)`. They reuse the exact active-layer amber box

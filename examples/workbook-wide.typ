@@ -79,4 +79,5 @@ $
 a quiet bordered aside block instead of clipping into a disabled margin column.]
 
 #sidenote[The same layout also works in dark mode (`theme: "dark"`) and with
-custom `margin` overrides.]
+custom `margin` overrides. Omitting `header` (`header: auto`) preserves any
+outer `#set page(header: ...)`, while `header: none` suppresses it explicitly.]

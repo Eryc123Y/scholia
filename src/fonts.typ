@@ -18,9 +18,21 @@
 
 // Shallow-merge user overrides over the defaults, normalizing single strings to tuples.
 #let resolve-fonts(overrides) = {
+  assert(
+    overrides == none or type(overrides) == dictionary,
+    message: "scholia: `fonts` must be none or a dictionary overriding default-fonts",
+  )
   let f = default-fonts
   if overrides != none {
     for (k, v) in overrides {
+      assert(
+        k in default-fonts,
+        message: "scholia: unknown font role `" + k + "` (expected one of: body, math, heading, sans, mono, cjk)",
+      )
+      assert(
+        type(v) == str or (type(v) == array and v.all(x => type(x) == str)),
+        message: "scholia: font role `" + k + "` must be a string or an array of strings",
+      )
       f.insert(k, if type(v) == str { (v,) } else { v })
     }
   }
