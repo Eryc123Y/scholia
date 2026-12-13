@@ -10,9 +10,10 @@
 
 #show: scholia.with(
   // Distinct faces make font propagation unmistakable on visual inspection:
-  // Georgia body, American Typewriter headings/knots, DejaVu Sans Mono sans.
+  // Georgia body (as a Typst font descriptor dict), American Typewriter
+  // headings/knots, and DejaVu Sans Mono sans (single-string override).
   fonts: (
-    body: ("Georgia", "Libertinus Serif"),
+    body: ((name: "Georgia", covers: "latin-in-cjk"), "Libertinus Serif"),
     math: ("New Computer Modern Math",),
     heading: ("American Typewriter", "DejaVu Sans Mono"),
     sans: "DejaVu Sans Mono",

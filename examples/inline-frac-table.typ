@@ -62,7 +62,7 @@ colliding across wrapped lines.]
   ratio $(1 - mu/L)/(1 + mu/L)$ into the display derivation:
   $
     ||x_(t+1) - x^*||^2
-    &= ||x_t - x^*||^2 - 2 eta chevron.l nabla f(x_t), x_t - x^* chevron.r + eta^2 ||nabla f(x_t)||^2 \
+    &= ||x_t - x^*||^2 - 2 eta ⟨ nabla f(x_t), x_t - x^* ⟩ + eta^2 ||nabla f(x_t)||^2 \
     &<= (1 - (2 eta mu L) / (mu + L)) ||x_t - x^*||^2 + eta (eta - 2 / (mu + L)) ||nabla f(x_t)||^2.
   $
   Setting $eta = 2/(mu + L)$ removes the second term and leaves

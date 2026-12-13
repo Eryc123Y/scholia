@@ -76,7 +76,7 @@ examples cover specific features:
 | `layout` | `"marginalia"` (default) · `"wide"` / `"workbook"` | `"marginalia"` reserves the right margin column; `"wide"` / `"workbook"` disables it for symmetric full-width pages |
 | `margin` | `auto` (default) · Typst page margin | overrides page margins in `"wide"` / `"workbook"` mode (default `(x: 2cm, top: 2.2cm, bottom: 2.2cm)`) |
 | `header` | `auto` (default) · `none` · content, string, or `(palette, fonts) => content` | `auto` preserves any outer `#set page(header: …)`; `none` suppresses headers; custom values render a theme-aware running header above a subtle hairline (always hidden on `cover` pages) |
-| `fonts` | dict overriding `default-fonts` | e.g. `(heading: ("Gill Sans",), sans: "Helvetica")`; propagates via state to every component |
+| `fonts` | dict overriding `default-fonts` | e.g. `(heading: ("Gill Sans",), body: (name: "Georgia", covers: "latin-in-cjk"))`; propagates via state to every component |
 
 By default, Scholia expands line bounds (`top-edge: "bounds"`, `bottom-edge: "bounds"`)
 on inline equations that contain stacked fractions so adjacent lines do not overlap,
@@ -87,14 +87,13 @@ stay ragged-right instead of stretching; override locally or globally with
 
 Level-2 (`==`) and level-3 (`===`) headings are true run-in headings that flow inline
 into an immediately following paragraph (avoiding duplicate trailing punctuation when
-the heading already ends with `.`, `?`, `!`, `:`, or `;`), while keeping full numbering,
-native `@label` cross-references, and `outline()` visibility. When followed by a
-non-paragraph block (another heading, list, enumeration, table, figure, theorem knot,
-callout, display equation, or raw block), they automatically fall back to standalone
-sticky block headings. Downstream `#show heading.where(level: 2)` / `level: 3` rules
-consistently take priority over Scholia's default run-in rules; headings shifted into
-level 2 or 3 only via `set heading(offset: …)` fall back safely to standalone sticky
-blocks.
+the heading already ends with `.`, `?`, `!`, `:`, `;`, or `…`, including inside inline
+code), while keeping full numbering, native `@label` cross-references, `heading.offset`
+handling, and `outline()` visibility. When followed by a non-paragraph block (another
+heading, list, enumeration, table, figure, theorem knot, callout, block quote, display
+equation, or raw block), they automatically fall back to standalone sticky block
+headings. Downstream `#show heading.where(level: 2)` / `level: 3` rules consistently
+take priority over Scholia's default run-in rules.
 
 For workbook scaffolds, `answer[…]` and `solution[…]` are provided as thin semantic
 aliases over `yourturn(body, title: …)`. They reuse the exact active-layer amber box
@@ -122,11 +121,12 @@ output never breaks and degrades gracefully when a font is missing:
 A Typst package cannot ship fonts, so the universal baseline is Typst's four
 embedded faces (Libertinus Serif, New Computer Modern + Math, DejaVu Sans Mono).
 For the intended look install **STIX Two** (Text + Math, free/OFL); on macOS, Optima
-and Avenir Next are already present. Override any role via `fonts:` (tuples or single
-strings; propagated through `active-fonts` state to body, math, headings, cover,
-footer, header, `note`, `whisper`, `sidenote`, `recall`, `TODO`, `knot-style`,
-`label-it`, `proof`, `block-head`, `trigger`, `yourturn`, `answer`, and `solution`),
-or retune the defaults in [`src/fonts.typ`](src/fonts.typ).
+and Avenir Next are already present. Override any role via `fonts:` (font strings,
+Typst font descriptor dicts `(name: …, covers: …)`, or arrays of them; propagated
+through `active-fonts` state to body, math, headings, cover, footer, header, `note`,
+`whisper`, `sidenote`, `recall`, `TODO`, `knot-style`, `label-it`, `proof`,
+`block-head`, `trigger`, `yourturn`, `answer`, and `solution`), or retune the
+defaults in [`src/fonts.typ`](src/fonts.typ).
 
 ## Internals
 

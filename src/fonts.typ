@@ -16,7 +16,19 @@
 // The active resolved font map; the document wrapper updates it from `fonts`.
 #let active-fonts = state("scholia-fonts", default-fonts)
 
-// Shallow-merge user overrides over the defaults, normalizing single strings to tuples.
+#let _is-font-spec(x) = (
+  type(x) == str
+    or (
+      type(x) == dictionary
+        and "name" in x
+        and type(x.name) == str
+        and x.keys().all(k => k in ("name", "covers"))
+        and (not ("covers" in x) or type(x.covers) in (str, regex))
+    )
+)
+
+// Shallow-merge user overrides over the defaults, normalizing single font
+// strings or font descriptor dicts to single-element arrays.
 #let resolve-fonts(overrides) = {
   assert(
     overrides == none or type(overrides) == dictionary,
@@ -30,10 +42,10 @@
         message: "scholia: unknown font role `" + k + "` (expected one of: body, math, heading, sans, mono, cjk)",
       )
       assert(
-        type(v) == str or (type(v) == array and v.all(x => type(x) == str)),
-        message: "scholia: font role `" + k + "` must be a string or an array of strings",
+        _is-font-spec(v) or (type(v) == array and v.all(_is-font-spec)),
+        message: "scholia: font role `" + k + "` must be a font string, a font descriptor dictionary `(name: ..., covers: ...)`, or an array of them",
       )
-      f.insert(k, if type(v) == str { (v,) } else { v })
+      f.insert(k, if type(v) == array { v } else { (v,) })
     }
   }
   f

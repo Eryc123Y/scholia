@@ -12,10 +12,7 @@
 
 // A small inline label/badge: bold sans in the theme's tag colour. The default
 // style for theorem tags (source, claim-ID), and usable anywhere: `label-it[GSM 211]`.
-#let label-it(t) = {
-  metadata("scholia-inline")
-  context {
-    let f = active-fonts.get()
-    text(font: (..f.sans, ..f.cjk), size: 8pt, weight: "bold", fill: active.get().tag)[#t]
-  }
-}
+#let label-it(t) = text(size: 8pt, weight: "bold", context {
+  let f = active-fonts.get()
+  text(font: (..f.sans, ..f.cjk), fill: active.get().tag)[#t]
+})

@@ -30,18 +30,12 @@
   ]
 })
 
-#let whisper(body) = {
-  metadata("scholia-inline")
-  context {
-    let f = active-fonts.get()
-    text(font: (..f.sans, ..f.cjk), size: 0.92em, fill: active.get().thm)[#body]
-  }
-}
+#let whisper(body) = text(size: 0.92em, context {
+  let f = active-fonts.get()
+  text(font: (..f.sans, ..f.cjk), fill: active.get().thm)[#body]
+})
 
-#let keyword(body) = {
-  metadata("scholia-inline")
-  context text(weight: "bold", fill: active.get().keyword)[#body]
-}
+#let keyword(body) = text(weight: "bold", context text(fill: active.get().keyword)[#body])
 
 // ===========================================================================
 //  PEDAGOGY (fill-in study notes)
@@ -58,13 +52,10 @@
   body
 })
 
-#let TODO(hint) = {
-  metadata("scholia-inline")
-  context {
-    let f = active-fonts.get()
-    text(font: (..f.sans, ..f.cjk), size: 0.92em, fill: active.get().eg)[[ fill in: #hint ]]
-  }
-}
+#let TODO(hint) = text(size: 0.92em, context {
+  let f = active-fonts.get()
+  text(font: (..f.sans, ..f.cjk), fill: active.get().eg)[[ fill in: #hint ]]
+})
 
 #let fillin(width: 2.2cm) = box(
   width: width,
@@ -185,6 +176,8 @@
 #let _parbreak-func = parbreak().func()
 #let _styled-func = text(fill: black)[a].func()
 #let _context-func = (context none).func()
+#let _counter-update-func = counter("scholia-probe").step().func()
+#let _state-update-func = state("scholia-probe").update(none).func()
 #let _runin-active = state("scholia-runin-active", false)
 
 #let _inline-funcs = (
@@ -194,10 +187,16 @@
 
 #let _has-label(node) = type(node) == content and node.at("label", default: none) != none
 
+#let _is-transparent(node) = (
+  type(node) == content
+    and node.func() in (metadata, _counter-update-func, _state-update-func)
+)
+
 #let _last-char(node) = {
   if type(node) != content { return none }
   let f = node.func()
-  if f == text {
+  if f in (footnote, metadata, _counter-update-func, _state-update-func) { return none }
+  if f == text or f == raw {
     let t = node.text.trim(at: end)
     if t.len() > 0 { t.clusters().last() } else { none }
   } else if f == _seq-func {
@@ -215,53 +214,49 @@
   }
 }
 
-#let _ends-with-punct(body) = {
+#let _needs-runin-punct(body) = {
   let c = _last-char(body)
-  c != none and c in (".", "?", "!", ":", ";", "。", "？", "！", "：")
+  c != none and not (c in (".", "?", "!", ":", ";", "…", "。", "？", "！", "：", "；"))
 }
 
-#let _is-inline-marker(node) = (
-  type(node) == content and node.func() == metadata and node.value == "scholia-inline"
-)
-
-#let _is-inline-atom(node) = {
+// True iff `node` begins visible inline paragraph content (ignoring leading
+// whitespace and transparent zero-layout nodes such as metadata, counter
+// steps/updates, and state updates, and peeking into `#set` styled scopes).
+#let _starts-with-inline(node) = {
   if type(node) != content { return false }
-  if _is-inline-marker(node) { return true }
   let f = node.func()
   if f in _inline-funcs { return true }
   if f == math.equation { return not node.at("block", default: false) }
   if f == raw { return not node.at("block", default: false) }
-  false
-}
-
-// True iff every leaf in `node` can sit inside a single paragraph (no parbreak
-// and no block-level element).
-#let _is-para-part(node) = {
-  if type(node) != content { return false }
-  if _is-inline-atom(node) { return true }
-  let f = node.func()
-  if f in (_space-func, metadata, _context-func) { return true }
-  if f == _seq-func { return node.children.all(_is-para-part) }
-  if f == _styled-func { return _is-para-part(node.child) }
-  false
-}
-
-// True iff `node` starts visible inline paragraph content.
-#let _is-inline-start(node) = {
-  if type(node) != content { return false }
-  if _is-inline-atom(node) { return true }
-  let f = node.func()
+  if f == quote { return not node.at("block", default: false) }
+  if f == _styled-func {
+    let ch = node.child
+    // Scholia inline helpers (`whisper`, `keyword`, `TODO`, `label-it`) wrap a
+    // single `context` in `text(...)` without injecting any `metadata`.
+    if ch.func() == _context-func { return true }
+    return _starts-with-inline(ch)
+  }
   if f == _seq-func {
-    let parts = node.children
-    parts.len() > 0 and parts.all(_is-para-part) and parts.any(_is-inline-start)
-  } else if f == _styled-func {
-    _is-para-part(node.child) and _is-inline-start(node.child)
+    for ch in node.children {
+      if ch.func() in (_space-func, _parbreak-func) or _is-transparent(ch) {
+        continue
+      }
+      return _starts-with-inline(ch)
+    }
+    return false
+  }
+  false
+}
+
+// True iff `node` could resolve to effective heading level 2 or 3 once
+// `heading.offset` is applied at layout time.
+#let _maybe-runin-heading(node) = {
+  if "level" in node.fields() {
+    node.level in (2, 3)
   } else {
-    false
+    node.at("depth", default: 1) in (1, 2, 3)
   }
 }
-
-#let _heading-level(node) = node.at("level", default: node.at("depth", default: 1))
 
 // Flatten only unlabelled nested sequences so `#include` streams merge smoothly
 // while any label attached to a sequence is strictly preserved.
@@ -281,13 +276,54 @@
   }
 }
 
+// Strip only leading whitespace/parbreaks before the first visible inline node
+// inside an unlabelled `#set` styled scope while preserving transparent nodes
+// and all labels.
+#let _strip-leading-breaks(node) = {
+  if type(node) != content or _has-label(node) { return node }
+  let f = node.func()
+  if f == _styled-func {
+    return f(_strip-leading-breaks(node.child), node.styles)
+  }
+  if f == _seq-func {
+    let items = _flatten-seq(node)
+    let k = 0
+    let n = items.len()
+    let leading = ()
+    while k < n {
+      let ch = items.at(k)
+      if ch.func() in (_space-func, _parbreak-func) {
+        k += 1
+      } else if _is-transparent(ch) {
+        leading.push(ch)
+        k += 1
+      } else {
+        break
+      }
+    }
+    if k < n {
+      let first = items.at(k)
+      let rest = if first.func() == _styled-func and not _has-label(first) {
+        (_strip-leading-breaks(first),) + items.slice(k + 1)
+      } else {
+        items.slice(k)
+      }
+      return _seq-func(leading + rest)
+    }
+    return _seq-func(leading)
+  }
+  node
+}
+
 // Merge explicit level-2 and level-3 headings with an immediately following
-// inline paragraph while leaving headings before blocks (lists, tables,
-// figures, display math, raw blocks, callouts, or other headings) as standalone
-// sticky blocks. Signals run-in rendering to the outer default heading show
-// rule via `_runin-active` so downstream user `#show heading` rules always keep
-// priority. Returns `(changed, content)` and never unwraps or reconstructs a
-// labelled `styled` or `sequence` node.
+// inline paragraph without wrapping the paragraph body (so inline elements such
+// as `counter.step()`, `state.update()`, `quote(block: false)`, `metadata`, or
+// multi-paragraph `#set` scopes never split a paragraph mid-line). A zero-height
+// sticky spacer block sets the vertical gap above the heading and resets book
+// mode's consecutive-paragraph first-line indent for the run-in paragraph only.
+// Signals run-in rendering to the outer default heading show rules via
+// `_runin-active` so downstream user `#show heading` rules always keep priority,
+// and never unwraps or reconstructs labelled `styled` or `sequence` nodes.
 #let _apply-runin-step(node) = {
   if type(node) != content or _has-label(node) { return (false, node) }
   let f = node.func()
@@ -308,31 +344,47 @@
   let n = items.len()
   while i < n {
     let cur = items.at(i)
-    if cur.func() == heading and _heading-level(cur) in (2, 3) {
-      let lvl = _heading-level(cur)
+    if cur.func() == heading and _maybe-runin-heading(cur) {
       let j = i + 1
-      while j < n and items.at(j).func() in (_space-func, _parbreak-func) {
-        j += 1
-      }
-      if j < n and _is-inline-start(items.at(j)) {
-        let k = j
-        let para = ()
-        while k < n and _is-para-part(items.at(k)) {
-          para.push(items.at(k))
-          k += 1
+      let leading-meta = ()
+      while j < n {
+        let nxt = items.at(j)
+        if nxt.func() in (_space-func, _parbreak-func) {
+          j += 1
+        } else if _is-transparent(nxt) {
+          leading-meta.push(nxt)
+          j += 1
+        } else {
+          break
         }
-        let above = if lvl == 2 { 11pt } else { 8pt }
-        out.push(parbreak())
-        out.push(v(above, weak: true))
-        out.push({
-          set par(first-line-indent: 0pt)
-          _runin-active.update(true)
-          cur
-          _runin-active.update(false)
-          _seq-func(para)
+      }
+      if j < n and _starts-with-inline(items.at(j)) {
+        out.push(context {
+          let eff = if "level" in cur.fields() {
+            cur.level
+          } else {
+            cur.at("depth", default: 1) + cur.at("offset", default: heading.offset)
+          }
+          if eff == 2 {
+            block(height: 0pt, above: 11pt, below: 0pt, sticky: true)[]
+          } else if eff == 3 {
+            block(height: 0pt, above: 8pt, below: 0pt, sticky: true)[]
+          }
         })
+        out.push(_runin-active.update(true))
+        out.push(cur)
+        out.push(_runin-active.update(false))
+        for m in leading-meta { out.push(m) }
+        let target = items.at(j)
+        if target.func() == _styled-func and not _has-label(target) {
+          let stripped = _strip-leading-breaks(target.child)
+          let (_, transformed) = _apply-runin-step(stripped)
+          out.push(target.func()(transformed, target.styles))
+          i = j + 1
+        } else {
+          i = j
+        }
         changed = true
-        i = k
         continue
       }
     }
@@ -394,6 +446,10 @@
   let hfont = (..f.heading, ..f.cjk)
   let sfont = (..f.sans, ..f.cjk)
   let is-wide = layout in ("wide", "workbook")
+  assert(
+    is-wide or margin == auto,
+    message: "scholia: `margin` is only supported with `layout: \"wide\"` or `layout: \"workbook\"` (marginalia controls page margins in default layout)",
+  )
 
   active.update(p)
   active-fonts.update(f)
@@ -444,6 +500,7 @@
   // without relying on `repr()` string formatting.
   let has-frac(node) = {
     if type(node) == content {
+      if node.func() == metadata { return false }
       if node.func() == math.frac { return true }
       for v in node.fields().values() {
         if has-frac(v) { return true }
@@ -506,22 +563,26 @@
   // `#show heading.where(level: 2/3)` rules consistently take priority.
   show heading.where(level: 2): it => context {
     if _runin-active.get() {
-      let punct = if _ends-with-punct(it.body) { none } else { [.] }
-      text(font: hfont, weight: "bold", fill: p.def, {
-        if it.numbering != none {
-          counter(heading).display(it.numbering)
-          [ ]
-        }
-        it.body
-        punct
-      })
-      h(0.5em)
+      let has-num = it.numbering != none
+      let has-body = it.body != []
+      if has-num or has-body {
+        let punct = if _needs-runin-punct(it.body) or (has-num and not has-body) { [.] } else { none }
+        text(font: hfont, weight: "bold", fill: p.def, {
+          if has-num {
+            counter(heading).display(it.numbering)
+            if has-body { [ ] }
+          }
+          it.body
+          punct
+        })
+        h(0.5em)
+      }
     } else {
       block(above: 11pt, below: 0.5em, sticky: true, {
         text(font: hfont, weight: "bold", fill: p.def, {
           if it.numbering != none {
             counter(heading).display(it.numbering)
-            [ ]
+            if it.body != [] { [ ] }
           }
           it.body
         })
@@ -530,12 +591,14 @@
   }
   show heading.where(level: 3): it => context {
     if _runin-active.get() {
-      let punct = if _ends-with-punct(it.body) { none } else { [.] }
-      text(font: sfont, weight: "bold", fill: p.thm, {
-        it.body
-        punct
-      })
-      h(0.5em)
+      if it.body != [] {
+        let punct = if _needs-runin-punct(it.body) { [.] } else { none }
+        text(font: sfont, weight: "bold", fill: p.thm, {
+          it.body
+          punct
+        })
+        h(0.5em)
+      }
     } else {
       block(above: 8pt, below: 0.5em, sticky: true)[
         #text(font: sfont, weight: "bold", fill: p.thm)[#it.body]

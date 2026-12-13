@@ -43,12 +43,14 @@ running header stays aligned above the body and absent from the cover page.
 
 == Running derivation across the full measure
 
-Consider a wide chained inequality that would crowd a narrow marginalia column:
+For a $sigma$-sub-Gaussian random variable $X$ with $t > 0$ and any $lambda > 0$,
+a wide Chernoff tail derivation uses the full measure cleanly:
 $
-  Pr[|X - EE[X]| >= t]
+  Pr[ |X - EE[X]| >= t ]
   = Pr[e^(lambda (X - EE[X])) >= e^(lambda t)] + Pr[e^(-lambda (X - EE[X])) >= e^(lambda t)]
-  <= 2 exp(-(t^2) / (2 sigma^2)).
+  <= 2 exp((lambda^2 sigma^2) / 2 - lambda t),
 $
+and choosing $lambda = t / sigma^2 > 0$ yields $Pr[ |X - EE[X]| >= t ] <= 2 exp(-(t^2) / (2 sigma^2))$.
 
 = Workbook Active-Recall Prompts
 

@@ -42,6 +42,30 @@ run-in heading, as do paragraphs starting with inline math or styled spans.
 $f(x) = 1/2 x^top A x$ starts this paragraph directly after a level-2 run-in
 heading without creating a stray line break.
 
+#let _step-counter = counter("runin-demo")
+#let _demo-state = state("runin-demo-state", 0)
+
+== Mid-paragraph inline state and quotes
+
+This paragraph stays on one continuous flow across #_step-counter.step() a
+counter step, #_demo-state.update(1) a state update, and an inline
+#quote[quoted phrase] without splitting mid-line.
+
+=== Leading inline quote and counter step
+
+#_step-counter.step()
+#quote[An inline quote] led by a counter step still runs into its heading cleanly.
+
+== Multi-paragraph `#set` after a heading
+
+#set text(fill: rgb("#16202E"))
+
+First paragraph inside a multi-paragraph `#set` scope runs right after the
+heading without falling back to standalone.
+
+Second paragraph inside the same `#set` scope receives normal book-mode
+first-line indentation.
+
 = Safe Fallbacks Before Non-Paragraph Blocks
 
 == Consecutive level-2 heading

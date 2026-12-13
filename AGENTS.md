@@ -29,8 +29,8 @@ release (current `0.1.0` works well in daily use):
 
 2. **Complete font theming (`src/fonts.typ`, `src/lib.typ`, `src/theorems.typ`, `src/visual.typ`) (done)**
    - Added `active-fonts` state in `src/fonts.typ` and updated `resolve-fonts`
-     to validate keys/types and accept both tuple and single-string overrides
-     while preserving defaults.
+     to validate role keys/types and accept font strings, Typst font descriptor
+     dicts `(name: ..., covers: ...)`, or arrays of them while preserving defaults.
    - Propagated `active-fonts` across every component (`note`, `whisper`,
      `sidenote`, `recall`, `TODO`, `cover`, `knot-style`, `label-it`, `proof`,
      `block-head`, `trigger`, `yourturn`, `answer`, `solution`, headers,
@@ -39,27 +39,36 @@ release (current `0.1.0` works well in daily use):
 
 3. **Run-in subheadings (`src/lib.typ`) (done)**
    - Implemented true run-in level-2 and level-3 headings via `_apply-runin`
-     signalling the outer default `heading` show rules through `_runin-active`,
-     so downstream user `#show heading.where(level: 2/3)` rules consistently
-     keep priority while converging cleanly with zero Typst 0.15.1 warnings.
+     signalling the outer default `heading` show rules through `_runin-active`
+     without wrapping the following paragraph body (using a zero-height sticky
+     spacer block for spacing and book-mode first-line-indent reset), so
+     mid-paragraph inline nodes (`counter.step()`, `state.update()`,
+     `quote(block: false)`, `metadata`, styled spans) never split a paragraph
+     mid-line, downstream `#show heading.where(level: 2/3)` rules keep priority,
+     and no `metadata(...)` is injected into `query(metadata)`.
    - Preserves labels on all `styled` nodes, sequences, and child elements
      (never unwrapping or reconstructing labelled wrappers), plus numbering,
      `outline()` visibility, native `@label` cross-references, `#include`
-     streams, `#set` `styled` scopes, terminal punctuation checks, flush-left
-     run-in alignment in `prose: "book"` mode, and sticky-block fallbacks before
-     non-paragraph blocks (consecutive headings, lists, enums, tables,
-     figures/knots, callouts, display math, raw blocks, headings shifted only by
-     `heading.offset`, or end of document).
+     streams, multi-paragraph `#set` `styled` scopes, leading transparent nodes
+     and inline quotes, `heading.offset` effective levels, terminal punctuation
+     checks (including `raw.text`, fullwidth `；`, and empty unnumbered
+     headings), flush-left run-in alignment in `prose: "book"` mode, and
+     sticky-block fallbacks before non-paragraph blocks (consecutive headings,
+     lists, enums, tables, figures/knots, callouts, block quotes, display math,
+     raw blocks, or end of document).
+   - Made `figure.where(kind: "frame")` breakable in `src/theorems.typ` so long
+     `Remark` and boxed knots paginate cleanly across pages.
    - Added regression example [`examples/runin-headings.typ`](examples/runin-headings.typ).
 
 4. **Optional workbook ergonomics (`src/lib.typ`) (done)**
    - Added `layout: "marginalia" | "wide" | "workbook"` (default `"marginalia"`),
      `margin: auto` (applied in wide/workbook mode, defaulting to symmetric
-     `(x: 2cm, top: 2.2cm, bottom: 2.2cm)`), and `header: auto` (default,
+     `(x: 2cm, top: 2.2cm, bottom: 2.2cm)`, and asserted as `auto` under
+     `"marginalia"`), and `header: auto` (default,
      preserving any inherited outer `#set page(header: ...)`), `header: none`
      (explicit suppression), or custom content/string/`(palette, fonts) => content`
      callback (always hidden on `cover`), with explicit `assert` validation on
-     `theme`, `prose`, `layout`, `header`, and `fonts`.
+     `theme`, `prose`, `layout`, `margin`, `header`, and `fonts`.
    - Added `active-layout` state so `sidenote` and `recall` degrade gracefully to
      quiet bordered aside blocks when `marginalia` is disabled.
    - Evaluated `answer` / `solution` aliases and implemented them as thin wrappers

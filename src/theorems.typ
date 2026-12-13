@@ -83,8 +83,9 @@
   mark(p.thm, size: 6pt)
 })
 
-// activate the knot style + section-tied "N.n" numbering; call as `#show: ...`
+// activate the knot style + section-tied "N.n" numbering + breakable frames; call as `#show: ...`
 #let theorem-rules(body) = {
+  show figure.where(kind: "frame"): set block(breakable: true)
   show figure.where(kind: "frame"): set figure(
     numbering: n => numbering("1.1", counter(heading).get().first(), n),
   )
