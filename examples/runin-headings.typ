@@ -1,0 +1,112 @@
+// runin-headings.typ: regression example for true run-in level-2 and level-3
+// headings, outline/numbering preservation, book-mode indentation, and safe
+// standalone fallback before non-paragraph blocks.
+// To compile against a local checkout without modifying this import:
+//   mkdir -p /tmp/scholia-pkg/preview/scholia
+//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.1.0
+//   typst compile --package-path /tmp/scholia-pkg examples/runin-headings.typ
+#import "@preview/scholia:0.1.0": *
+
+#show: scholia.with(
+  prose: "book",
+)
+
+#outline(title: "Contents", depth: 3)
+
+= Run-in Headings with Regular Paragraphs
+
+== Standard run-in subsection <sec:runin>
+
+Once $f$ is differentiable, convexity wears a cleaner face: every tangent plane
+is a global _underestimate_ of the function. Because this heading is genuinely
+run-in, the sentence wraps naturally onto the second and third lines directly
+below the flush-left heading number.#sidenote[A mid-paragraph `sidenote` stays
+attached to the run-in paragraph.]
+
+This second paragraph in `prose: "book"` mode should still receive its standard
+first-line indentation right after the run-in paragraph.
+
+=== Why avoid double punctuation?
+
+When a heading already ends with a question mark, period, or colon, Scholia does
+not append a redundant trailing period. Referring back to @sec:runin works
+natively via Typst labels.
+
+=== Starting with a Scholia inline helper
+
+#keyword[Keyword-led paragraphs] still merge cleanly with a preceding level-3
+run-in heading, as do paragraphs starting with inline math or styled spans.
+
+== Inline math lead
+
+$f(x) = 1/2 x^top A x$ starts this paragraph directly after a level-2 run-in
+heading without creating a stray line break.
+
+= Safe Fallbacks Before Non-Paragraph Blocks
+
+== Consecutive level-2 heading
+
+=== Immediately following level-3 run-in
+
+Here the level-2 heading above stayed standalone because it was followed by
+another heading, while this level-3 heading runs smoothly into its paragraph.
+
+== Before an unordered list
+
+- First item in a bullet list.
+- Second item verifying the heading stayed standalone above the list.
+
+== Before an ordered enumeration
+
+#set enum(numbering: "(a)")
+
++ First enumerated item.
++ Second enumerated item.
+
+== Run-in after a `#set` scope
+
+Even after a local `#set` rule wraps the remainder of the document in a `styled`
+node, level-2 headings continue to run into regular paragraphs cleanly.
+
+== Before a table
+
+#table(
+  columns: (auto, 1fr),
+  stroke: none,
+  table.header[#label-it[case]][#label-it[expected layout]],
+  table.hline(stroke: 0.4pt),
+  [Before table], [Heading falls back to a standalone sticky block above the table.],
+  [Cell wrapping], [Table cells stay ragged-right under Scholia's table default.],
+)
+
+== Before a theorem knot and callout
+
+#theorem[standalone fallback][
+  A heading before a `frame-it` figure knot remains a standalone sticky block.
+]
+
+=== Before an intuition note
+
+#note[
+  A heading before `#note[...]` remains standalone rather than injecting into
+  the callout block.
+]
+
+=== Before a display equation
+
+$ sum_(k=1)^n 1/k^2 <= 2 - 1/n. $
+
+=== Before a raw code block
+
+```typ
+#show: scholia.with(prose: "book")
+```
+
+=== Before a figure
+
+#figure(
+  rect(width: 50%, height: 1cm, stroke: 0.5pt + gray)[Sample figure body],
+  caption: [Heading above a figure stays standalone.],
+) <fig:sample>
+
+== Trailing heading at end of document

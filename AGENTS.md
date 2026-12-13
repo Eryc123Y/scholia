@@ -27,23 +27,45 @@ release (current `0.1.0` works well in daily use):
      straightforward.
    - Added regression example [`examples/inline-frac-table.typ`](examples/inline-frac-table.typ).
 
-2. **Complete font theming (`src/lib.typ`, `src/theorems.typ`, `src/visual.typ`)**
-   - `scholia(fonts: ...)` currently only reaches body, math, headings, and the
-     footer. Pass resolved font overrides via state to `note`, `whisper`,
-     `sidenote`, `TODO`, `cover`, `knot-style`, and `label-it`, which still read
-     `default-fonts` directly.
+2. **Complete font theming (`src/fonts.typ`, `src/lib.typ`, `src/theorems.typ`, `src/visual.typ`) (done)**
+   - Added `active-fonts` state in `src/fonts.typ` and updated `resolve-fonts`
+     to accept both tuple and single-string overrides while preserving defaults.
+   - Propagated `active-fonts` across every component (`note`, `whisper`,
+     `sidenote`, `recall`, `TODO`, `cover`, `knot-style`, `label-it`, `proof`,
+     `block-head`, `trigger`, `yourturn`, `answer`, `solution`, headers,
+     footers, and headings) so no component reads `default-fonts` directly.
+   - Added regression example [`examples/font-theming.typ`](examples/font-theming.typ).
 
-3. **Run-in subheadings (`src/lib.typ`)**
-   - Level 2 and 3 headings are currently styled blocks rather than true run-in
-     headings (see `README.md` known limitations).
+3. **Run-in subheadings (`src/lib.typ`) (done)**
+   - Implemented true run-in level-2 and level-3 headings via a pure content-tree
+     transform (`_apply-runin`) with lexically scoped run-in heading show rules,
+     avoiding mutable layout state and converging in a single pass with zero
+     Typst 0.15.1 warnings.
+   - Preserves numbering, `outline()` visibility, native `@label` cross-references,
+     `#include` streams, `#set` `styled` scopes, terminal punctuation checks,
+     flush-left run-in alignment in `prose: "book"` mode, and safe sticky-block
+     fallbacks before non-paragraph blocks (consecutive headings, lists, enums,
+     tables, figures/knots, callouts, display math, raw blocks, or end of document).
+   - Added regression example [`examples/runin-headings.typ`](examples/runin-headings.typ).
 
-4. **Optional workbook ergonomics (evaluate for `1.0`)**
-   - Optional flag or margin preset for wider pages without `marginalia` side
-     margins and with custom page headers.
-   - Consider whether thin `answer` / `solution` helpers belong in the package
-     or stay as downstream aliases to `yourturn`.
+4. **Optional workbook ergonomics (`src/lib.typ`) (done)**
+   - Added `layout: "marginalia" | "wide" | "workbook"` (default `"marginalia"`),
+     `margin: auto` (applied in wide/workbook mode, defaulting to symmetric
+     `(x: 2cm, top: 2.2cm, bottom: 2.2cm)`), and `header: none` (content, string,
+     or `(palette, fonts) => content` callback; automatically hidden on `cover`).
+   - Added `active-layout` state so `sidenote` and `recall` degrade gracefully to
+     quiet bordered aside blocks when `marginalia` is disabled.
+   - Evaluated `answer` / `solution` aliases and implemented them as thin wrappers
+     over `yourturn(body, title: ...)` (`Answer.` / `Solution.`). Rationale:
+     downstream `#let answer(body) = yourturn(body)` kept a hardcoded `"Your turn."`
+     label, whereas exposing `title:` on `yourturn` adds minimal surface area,
+     reuses the exact active-layer box and theme state, and remains safely
+     shadowable by downstream files.
+   - Added regression example [`examples/workbook-wide.typ`](examples/workbook-wide.typ).
 
 5. **Next Typst Universe release**
    - Bundle the `37e167f` metadata update (`EY2234 <@Eryc123Y>` in `typst.toml`,
-     cleaned `LICENSE`) and the core inline-fraction / table defaults with the
-     next substantive release PR to `typst/packages`.
+     cleaned `LICENSE`) together with all completed backlog items (inline-fraction
+     bounds and table defaults, complete font theming, true run-in subheadings,
+     and wide/workbook ergonomics) in the next substantive release PR to
+     `typst/packages`.
