@@ -187,6 +187,7 @@
 #let _context-func = (context none).func()
 #let _counter-update-func = counter("scholia-probe").step().func()
 #let _state-update-func = state("scholia-probe").update(none).func()
+#let _runin-id = counter("scholia-runin-id")
 #let _runin-active = state("scholia-runin-active", false)
 #let _runin-broken = state("scholia-runin-broken", (:))
 
@@ -230,7 +231,7 @@
 }
 
 // Evaluate `_runin-active` inside `context`: true for plain run-in, or for a
-// probed key string iff the monotonic flow probe did not mark it broken.
+// probed heading iff the monotonic flow probe did not mark its unique ID broken.
 #let _is-runin-now() = {
   let r = _runin-active.get()
   if r == false {
@@ -238,7 +239,8 @@
   } else if r == true {
     true
   } else {
-    not _runin-broken.final().at(r, default: false)
+    let k = str(_runin-id.get().first())
+    not _runin-broken.final().at(k, default: false)
   }
 }
 
@@ -251,15 +253,18 @@
 }
 
 // Emits `parbreak()` for non-L2/L3 effective headings (preserving their
-// paragraph boundary), or a zero-width run-in end marker ONLY while heading
-// `key` is still attempting run-in (dropping it once broken so standalone
-// spacing and flush-left alignment stay 0.00pt exact).
-#let _runin-end-marker(key, cur) = context {
+// paragraph boundary), or a zero-width run-in end marker ONLY while this
+// probed heading is still attempting run-in (dropping it once broken so
+// standalone spacing and flush-left alignment stay 0.00pt exact).
+#let _runin-end-marker(cur) = context {
   let eff = _effective-heading-level(cur)
   if not (eff in (2, 3)) {
     parbreak()
-  } else if not _runin-broken.final().at(key, default: false) {
-    [#h(0pt)<__scholia-runin-end>]
+  } else {
+    let k = str(_runin-id.get().first())
+    if not _runin-broken.final().at(k, default: false) {
+      [#h(0pt)#text(size: text.size)[]<__scholia-runin-end>#h(0pt)]
+    }
   }
 }
 
@@ -267,31 +272,53 @@
 // body's actual laid-out position against the preceding heading's end marker
 // (never evaluating user styles inside `measure`/`box`/`block`, so `#set page`,
 // `#set par`, `#set align`, and `#show box:` all work cleanly without warnings).
-#let _check-runin-pos(key) = context {
-  let hs = query(selector(heading).before(here()))
-  if hs.len() > 0 {
-    let hloc = hs.last().location()
-    let prev = query(selector(<__scholia-runin-end>).after(hloc).before(here()))
-    let hpos = if prev.len() > 0 { prev.last().location().position() } else { hloc.position() }
-    let bpos = here().position()
-    if bpos.page != hpos.page or bpos.y > hpos.y + 1pt {
-      _runin-broken.update(m => { m.insert(key, true); m })
+// Waits until Pass 2+ (`id > 0`) when the heading has actually attempted run-in
+// and the end marker is present, and latches `true` monotonically once broken.
+#let _check-runin-pos() = context {
+  let id = _runin-id.get().first()
+  if id > 0 {
+    let k = str(id)
+    if _runin-broken.final().at(k, default: false) {
+      _runin-broken.update(m => { m.insert(k, true); m })
+    } else {
+      let hs = query(selector(heading).before(here()))
+      if hs.len() > 0 {
+        let hloc = hs.last().location()
+        let prev = query(selector(<__scholia-runin-end>).after(hloc).before(here()))
+        if prev.len() > 0 {
+          let hpos = prev.last().location().position()
+          let bpos = here().position()
+          if bpos.page != hpos.page or bpos.y > hpos.y + 1pt {
+            _runin-broken.update(m => { m.insert(k, true); m })
+          }
+        }
+      }
     }
   }
 }
 
 // Read-only monotonic flow probe for a labelled `styled` / `sequence` scope:
 // queries `lbl` without unwrapping or reconstructing the labelled element.
-#let _check-runin-lbl(key, lbl) = context {
-  let hs = query(selector(heading).before(here()))
-  let next = query(selector(lbl).after(here()))
-  if hs.len() > 0 and next.len() > 0 {
-    let hloc = hs.last().location()
-    let prev = query(selector(<__scholia-runin-end>).after(hloc).before(here()))
-    let hpos = if prev.len() > 0 { prev.last().location().position() } else { hloc.position() }
-    let bpos = next.first().location().position()
-    if bpos.page != hpos.page or bpos.y > hpos.y + 1pt {
-      _runin-broken.update(m => { m.insert(key, true); m })
+#let _check-runin-lbl(lbl) = context {
+  let id = _runin-id.get().first()
+  if id > 0 {
+    let k = str(id)
+    if _runin-broken.final().at(k, default: false) {
+      _runin-broken.update(m => { m.insert(k, true); m })
+    } else {
+      let hs = query(selector(heading).before(here()))
+      let next = query(selector(lbl).after(here()))
+      if hs.len() > 0 and next.len() > 0 {
+        let hloc = hs.last().location()
+        let prev = query(selector(<__scholia-runin-end>).after(hloc).before(here()))
+        if prev.len() > 0 {
+          let hpos = prev.last().location().position()
+          let bpos = next.first().location().position()
+          if bpos.page != hpos.page or bpos.y > hpos.y + 1pt {
+            _runin-broken.update(m => { m.insert(k, true); m })
+          }
+        }
+      }
     }
   }
 }
@@ -370,17 +397,17 @@
 // Strip only leading whitespace/parbreaks before the first visible inline node
 // inside an unlabelled `#set` styled scope and inject the top-level flow probe
 // at the start of its body (without unwrapping labelled children).
-#let _strip-and-probe(node, key) = {
+#let _strip-and-probe(node) = {
   if type(node) != content { return node }
   if _has-label(node) {
     if _has-leading-styled(node) {
-      return _seq-func((_check-runin-lbl(key, node.label), node))
+      return _seq-func((_check-runin-lbl(node.label), node))
     }
-    return _seq-func((_check-runin-pos(key), node))
+    return _seq-func((_check-runin-pos(), node))
   }
   let f = node.func()
   if f == _styled-func {
-    return f(_strip-and-probe(node.child, key), node.styles)
+    return f(_strip-and-probe(node.child), node.styles)
   }
   if f == _seq-func {
     let items = _flatten-seq(node)
@@ -401,17 +428,17 @@
     if k < n {
       let first = items.at(k)
       let rest = if first.func() == _styled-func and not _has-label(first) {
-        (_strip-and-probe(first, key),) + items.slice(k + 1)
+        (_strip-and-probe(first),) + items.slice(k + 1)
       } else if _has-label(first) and _has-leading-styled(first) {
-        (_check-runin-lbl(key, first.label),) + items.slice(k)
+        (_check-runin-lbl(first.label),) + items.slice(k)
       } else {
-        (_check-runin-pos(key),) + items.slice(k)
+        (_check-runin-pos(),) + items.slice(k)
       }
       return _seq-func(leading + rest)
     }
     return _seq-func(leading)
   }
-  _seq-func((_check-runin-pos(key), node))
+  _seq-func((_check-runin-pos(), node))
 }
 
 // Merge explicit level-2 and level-3 headings with an immediately following
@@ -420,14 +447,14 @@
 // multi-paragraph `#set` scopes never split a paragraph mid-line). A zero-height
 // sticky spacer block inside the default heading show rules sets spacing and
 // resets book-mode first-line indent for the run-in paragraph only. Signals
-// run-in rendering via `_runin-active` (using a unique key + top-level monotonic
-// flow probe when followed by a `styled` scope) so downstream `#show heading`
-// rules keep priority, `#set page/par/align` never crash or falsely run in, and
+// run-in rendering via `_runin-active` (using a document-global `_runin-id`
+// counter + top-level monotonic flow probe when followed by a `styled` scope)
+// so downstream `#show heading` rules keep priority, multiple `#scholia[...]`
+// calls stay isolated, `#set page/par/align` never crash or falsely run in, and
 // labelled `styled` or `sequence` nodes are never unwrapped or reconstructed.
-#let _apply-runin-step(node, next-id) = {
+#let _apply-runin-step(node) = {
   let tail-stack = ()
   let current = node
-  let nid = next-id
   let res-changed = false
   let res-node = node
 
@@ -474,19 +501,18 @@
         if j < n and _starts-with-inline(items.at(j)) {
           let target = items.at(j)
           if _has-leading-styled(target) {
-            let key = "r" + str(nid)
-            nid += 1
-            out.push(_runin-active.update(key))
+            out.push(_runin-id.step())
+            out.push(_runin-active.update("probe"))
             out.push(cur)
             out.push(_runin-active.update(false))
-            out.push(_runin-end-marker(key, cur))
+            out.push(_runin-end-marker(cur))
             for m in leading-meta { out.push(m) }
             if _has-label(target) {
-              out.push(_check-runin-lbl(key, target.label))
+              out.push(_check-runin-lbl(target.label))
               out.push(target)
               i = j + 1
             } else if target.func() == _styled-func {
-              let probed = _strip-and-probe(target.child, key)
+              let probed = _strip-and-probe(target.child)
               if j == n - 1 {
                 // Tail `#set` scope: iterate instead of recursing to avoid stack overflow.
                 tail-stack.push((kind: "seq-tail", prefix: out, styles: target.styles, forced: true, orig-seq: current, orig-tail: target))
@@ -494,13 +520,12 @@
                 descended = true
                 break
               } else {
-                let (_, transformed, nid2) = _apply-runin-step(probed, nid)
-                nid = nid2
+                let (_, transformed) = _apply-runin-step(probed)
                 out.push(target.func()(transformed, target.styles))
                 i = j + 1
               }
             } else {
-              out.push(_strip-and-probe(target, key))
+              out.push(_strip-and-probe(target))
               i = j + 1
             }
           } else {
@@ -526,8 +551,7 @@
           descended = true
           break
         }
-        let (sub-changed, new-child, nid2) = _apply-runin-step(cur.child, nid)
-        nid = nid2
+        let (sub-changed, new-child) = _apply-runin-step(cur.child)
         if sub-changed {
           out.push(cur.func()(new-child, cur.styles))
           changed = true
@@ -567,10 +591,10 @@
       }
     }
   }
-  (res-changed, res-node, nid)
+  (res-changed, res-node)
 }
 
-#let _apply-runin(node) = _apply-runin-step(node, 0).at(1)
+#let _apply-runin(node) = _apply-runin-step(node).at(1)
 
 // ===========================================================================
 //  THE DOCUMENT WRAPPER

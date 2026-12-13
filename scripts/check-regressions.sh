@@ -4,6 +4,7 @@
 # validation, and compliance checks in an isolated temporary directory.
 set -euo pipefail
 
+TYPST_BIN="${TYPST_BIN:-typst}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMPD="$(mktemp -d)"
 trap 'rm -rf "$TMPD"' EXIT
@@ -15,7 +16,7 @@ compile_strict() {
   local src="$1"
   local dst="$2"
   local err
-  if ! err="$(typst compile --package-path "$TMPD/pkg" "$src" "$dst" 2>&1)"; then
+  if ! err="$("$TYPST_BIN" compile --package-path "$TMPD/pkg" "$src" "$dst" 2>&1)"; then
     echo "FAIL: compile error for $src:" >&2
     echo "$err" >&2
     exit 1
@@ -375,7 +376,7 @@ for bad in \
 #show: scholia.with($opt)
 Hello
 EOF
-  if out="$(typst compile --package-path "$TMPD/pkg" "$TMPD/neg.typ" "$TMPD/neg.pdf" 2>&1)"; then
+  if out="$("$TYPST_BIN" compile --package-path "$TMPD/pkg" "$TMPD/neg.typ" "$TMPD/neg.pdf" 2>&1)"; then
     echo "FAIL: expected validation error for $opt" >&2
     exit 1
   else
@@ -384,7 +385,59 @@ EOF
 done
 echo "OK: all 8 negative validation asserts"
 
-echo "=== Stress test: 500 alternating run-in & breaking headings (0 convergence warnings) ==="
+echo "=== R4: multi-call #scholia[...] isolation (no key collision) ==="
+cat > "$TMPD/r4-multicall.typ" << 'EOF'
+#import "@preview/scholia:0.1.0": *
+
+#scholia(layout: "wide", prose: "book")[
+  Top paragraph.
+
+  #table(columns: 1, [ref])
+
+  Hello#context state("mc-xref").update(here().position().x) flush left.
+
+  == FirstBreaking
+
+  #set par(justify: false)
+
+  Hello#context state("mc-p1").update(here().position()) from call one.
+]
+
+#scholia(layout: "wide", prose: "book")[
+  == SecondInline
+
+  #set text(fill: red)
+
+  World#context state("mc-p2").update(here().position()) from call two.
+
+  #context {
+    let hs = query(heading)
+    let h1 = hs.at(0).location().position()
+    let h2 = hs.at(1).location().position()
+    let xref = state("mc-xref").final()
+    let p1 = state("mc-p1").final()
+    let p2 = state("mc-p2").final()
+    assert(p1.y - h1.y > 12pt, message: "Call 1 breaking heading falsely ran in: " + repr(p1) + " vs " + repr(h1))
+    assert(calc.abs((p1.x - xref).pt()) < 0.01, message: "Call 1 Hello indented: " + repr(p1.x) + " vs " + repr(xref))
+    assert(p2.page == h2.page and p2.x > h2.x + 60pt, message: "Call 2 inline styled heading did not run in: " + repr(p2) + " vs " + repr(h2))
+    assert.eq(query(metadata).len(), 0)
+    [R4_MC_OK p1y=#p1.y h1y=#h1.y p2x=#p2.x h2x=#h2.x]
+  }
+]
+EOF
+compile_strict "$TMPD/r4-multicall.typ" "$TMPD/out/r4-multicall.pdf"
+python3 - "$TMPD/out/r4-multicall.pdf" << 'PY'
+import subprocess, sys
+txt = subprocess.check_output(["pdftotext", sys.argv[1], "-"], text=True)
+assert "R4_MC_OK" in txt, txt
+assert "FirstBreaking." not in txt, f"Call 1 heading got stray dot: {txt}"
+assert "SecondInline. World from call two." in txt, f"Call 2 heading did not run in: {txt}"
+for l in txt.splitlines():
+    if "R4_MC_OK" in l:
+        print("OK: R4 multi-call", l.strip())
+PY
+
+echo "=== Stress test: 500 alternating run-in & breaking headings (0 warnings + exact PDF output) ==="
 python3 - "$TMPD/r3-stress500.typ" << 'PY'
 import sys
 lines = [
@@ -403,7 +456,27 @@ with open(sys.argv[1], "w", encoding="utf-8") as f:
     f.write("\n\n".join(lines) + "\n")
 PY
 compile_strict "$TMPD/r3-stress500.typ" "$TMPD/out/r3-stress500.pdf"
-echo "OK: 500-heading convergence stress test (0 warnings, 0 errors)"
+python3 - "$TMPD/out/r3-stress500.pdf" << 'PY'
+import re, subprocess, sys
+txt = subprocess.check_output(["pdftotext", sys.argv[1], "-"], text=True)
+norm = re.sub(r"[ \t]+", " ", txt)
+styled_ok = 0
+plain_ok = 0
+breaking_ok = 0
+for i in range(500):
+    if i % 3 == 0:
+        assert f"Breaking {i}." not in norm, f"Stray run-in dot on Breaking {i}"
+        assert f"Breaking {i}" in norm and f"Para {i}." in norm, f"Missing Breaking {i}"
+        breaking_ok += 1
+    elif i % 3 == 1:
+        assert f"InlineStyled {i}. Para {i}." in norm, f"InlineStyled {i} did not run in!"
+        styled_ok += 1
+    else:
+        assert f"Plain {i}. Para {i}." in norm, f"Plain {i} did not run in!"
+        plain_ok += 1
+assert styled_ok == 167 and breaking_ok == 167 and plain_ok == 166
+print(f"OK: 500-heading stress test (0 warnings; {styled_ok}/167 InlineStyled, {breaking_ok}/167 Breaking, {plain_ok}/166 Plain verified)")
+PY
 
 echo "=== Compliance audit ==="
 python3 - "$ROOT" << 'PY'
