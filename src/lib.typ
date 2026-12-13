@@ -30,12 +30,18 @@
   ]
 })
 
-#let whisper(body) = text(size: 0.92em, context {
-  let f = active-fonts.get()
-  text(font: (..f.sans, ..f.cjk), fill: active.get().thm)[#body]
-})
+#let whisper(body) = {
+  h(0pt)
+  context {
+    let f = active-fonts.get()
+    text(font: (..f.sans, ..f.cjk), size: 0.92em, fill: active.get().thm)[#body]
+  }
+}
 
-#let keyword(body) = text(weight: "bold", context text(fill: active.get().keyword)[#body])
+#let keyword(body) = {
+  h(0pt)
+  context text(weight: "bold", fill: active.get().keyword)[#body]
+}
 
 // ===========================================================================
 //  PEDAGOGY (fill-in study notes)
@@ -52,10 +58,13 @@
   body
 })
 
-#let TODO(hint) = text(size: 0.92em, context {
-  let f = active-fonts.get()
-  text(font: (..f.sans, ..f.cjk), fill: active.get().eg)[[ fill in: #hint ]]
-})
+#let TODO(hint) = {
+  h(0pt)
+  context {
+    let f = active-fonts.get()
+    text(font: (..f.sans, ..f.cjk), size: 0.92em, fill: active.get().eg)[[ fill in: #hint ]]
+  }
+}
 
 #let fillin(width: 2.2cm) = box(
   width: width,
@@ -219,9 +228,54 @@
   c != none and not (c in (".", "?", "!", ":", ";", "…", "。", "？", "！", "：", "；"))
 }
 
+#let _probe-box = box(width: 1pt, height: 10pt)[]
+
+// True iff applying `styles-list` to inline content triggers a paragraph break
+// (e.g. `#set par(...)`, `#set align(...)`), measured directly via Typst layout.
+#let _styles-break-par(styles-list) = {
+  if styles-list.len() == 0 { return false }
+  let b = styles-list.rev().fold(_probe-box, (acc, s) => _styled-func(acc, s))
+  measure(_probe-box + b).height > 15pt
+}
+
+// Collect the chain of leading unlabelled `styled` styles down to the first
+// visible node (ignoring whitespace and transparent zero-layout nodes).
+#let _collect-leading-styles(node) = {
+  if type(node) != content or _has-label(node) { return () }
+  let f = node.func()
+  if f == _styled-func {
+    return (node.styles,) + _collect-leading-styles(node.child)
+  }
+  if f == _seq-func {
+    for ch in node.children {
+      if ch.func() in (_space-func, _parbreak-func) or _is-transparent(ch) {
+        continue
+      }
+      return _collect-leading-styles(ch)
+    }
+  }
+  ()
+}
+
+// Evaluate `_runin-active` inside `context`: true for plain run-in, or for a
+// leading `#set` styles list iff those styles do not force a paragraph break.
+#let _is-runin-now() = {
+  let r = _runin-active.get()
+  if r == false {
+    false
+  } else if r == true {
+    true
+  } else {
+    not _styles-break-par(r)
+  }
+}
+
 // True iff `node` begins visible inline paragraph content (ignoring leading
 // whitespace and transparent zero-layout nodes such as metadata, counter
 // steps/updates, and state updates, and peeking into `#set` styled scopes).
+// Bare `context` nodes (such as `sidenote` / `recall`) return false, while
+// Scholia's inline helpers (`whisper`, `keyword`, `TODO`, `label-it`) emit a
+// leading zero-width `h(0pt)` so they match without injecting `metadata`.
 #let _starts-with-inline(node) = {
   if type(node) != content { return false }
   let f = node.func()
@@ -229,13 +283,7 @@
   if f == math.equation { return not node.at("block", default: false) }
   if f == raw { return not node.at("block", default: false) }
   if f == quote { return not node.at("block", default: false) }
-  if f == _styled-func {
-    let ch = node.child
-    // Scholia inline helpers (`whisper`, `keyword`, `TODO`, `label-it`) wrap a
-    // single `context` in `text(...)` without injecting any `metadata`.
-    if ch.func() == _context-func { return true }
-    return _starts-with-inline(ch)
-  }
+  if f == _styled-func { return _starts-with-inline(node.child) }
   if f == _seq-func {
     for ch in node.children {
       if ch.func() in (_space-func, _parbreak-func) or _is-transparent(ch) {
@@ -359,23 +407,23 @@
         }
       }
       if j < n and _starts-with-inline(items.at(j)) {
+        let target = items.at(j)
+        let leading-styles = _collect-leading-styles(target)
+        let runin-signal = if leading-styles.len() > 0 { leading-styles } else { true }
+        out.push(_runin-active.update(runin-signal))
+        out.push(cur)
+        out.push(_runin-active.update(false))
         out.push(context {
           let eff = if "level" in cur.fields() {
             cur.level
           } else {
             cur.at("depth", default: 1) + cur.at("offset", default: heading.offset)
           }
-          if eff == 2 {
-            block(height: 0pt, above: 11pt, below: 0pt, sticky: true)[]
-          } else if eff == 3 {
-            block(height: 0pt, above: 8pt, below: 0pt, sticky: true)[]
+          if not (eff in (2, 3)) {
+            parbreak()
           }
         })
-        out.push(_runin-active.update(true))
-        out.push(cur)
-        out.push(_runin-active.update(false))
         for m in leading-meta { out.push(m) }
-        let target = items.at(j)
         if target.func() == _styled-func and not _has-label(target) {
           let stripped = _strip-leading-breaks(target.child)
           let (_, transformed) = _apply-runin-step(stripped)
@@ -562,10 +610,11 @@
   // paragraph) and standalone sticky-block rendering, so downstream user
   // `#show heading.where(level: 2/3)` rules consistently take priority.
   show heading.where(level: 2): it => context {
-    if _runin-active.get() {
+    if _is-runin-now() {
       let has-num = it.numbering != none
       let has-body = it.body != []
       if has-num or has-body {
+        block(height: 0pt, above: 11pt, below: 0pt, sticky: true)[]
         let punct = if _needs-runin-punct(it.body) or (has-num and not has-body) { [.] } else { none }
         text(font: hfont, weight: "bold", fill: p.def, {
           if has-num {
@@ -590,8 +639,9 @@
     }
   }
   show heading.where(level: 3): it => context {
-    if _runin-active.get() {
+    if _is-runin-now() {
       if it.body != [] {
+        block(height: 0pt, above: 8pt, below: 0pt, sticky: true)[]
         let punct = if _needs-runin-punct(it.body) { [.] } else { none }
         text(font: sfont, weight: "bold", fill: p.thm, {
           it.body

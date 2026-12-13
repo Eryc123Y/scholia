@@ -17,13 +17,14 @@
 #let active-fonts = state("scholia-fonts", default-fonts)
 
 #let _is-font-spec(x) = (
-  type(x) == str
+  (type(x) == str and x.trim().len() > 0)
     or (
       type(x) == dictionary
         and "name" in x
         and type(x.name) == str
+        and x.name.trim().len() > 0
         and x.keys().all(k => k in ("name", "covers"))
-        and (not ("covers" in x) or type(x.covers) in (str, regex))
+        and (not ("covers" in x) or x.covers == "latin-in-cjk" or type(x.covers) == regex)
     )
 )
 
@@ -42,8 +43,8 @@
         message: "scholia: unknown font role `" + k + "` (expected one of: body, math, heading, sans, mono, cjk)",
       )
       assert(
-        _is-font-spec(v) or (type(v) == array and v.all(_is-font-spec)),
-        message: "scholia: font role `" + k + "` must be a font string, a font descriptor dictionary `(name: ..., covers: ...)`, or an array of them",
+        _is-font-spec(v) or (type(v) == array and (k == "cjk" or v.len() > 0) and v.all(_is-font-spec)),
+        message: "scholia: font role `" + k + "` must be a non-empty font string, a font descriptor dictionary `(name: ..., covers: \"latin-in-cjk\" | regex)`, or a non-empty array of them (empty array allowed only for `cjk`)",
       )
       f.insert(k, if type(v) == array { v } else { (v,) })
     }
