@@ -16,33 +16,72 @@ no separate pull request is needed for it.
 Recorded 2026-12-05 for whenever the package is revisited for a `0.1.1` or `1.0`
 release (current `0.1.0` works well in daily use):
 
-1. **Inline-fraction line spacing and table alignment (`src/lib.typ`)**
-   - Typst sizes inline equations by text edges (cap height to baseline), so tall
-     `STIX Two Math` fractions in the narrow marginalia column can overlap across
-     adjacent lines.
-   - Workaround validated in downstream course workbooks: apply
-     `set text(top-edge: "bounds", bottom-edge: "bounds")` only on inline
-     `math.equation` elements whose `repr(it.body)` contains `frac(`, and set
-     `#show table: set par(justify: false)` so justified prose does not stretch
-     table cells.
-   - Add a regression test/example in `examples/` alongside the fix.
+1. **Inline-fraction line spacing and table alignment (`src/lib.typ`) (done)**
+   - Implemented in `src/lib.typ`: inline `math.equation.where(block: false)`
+     elements whose AST contains `math.frac` automatically set
+     `text(top-edge: "bounds", bottom-edge: "bounds")` when the active text
+     edges are still at Typst's defaults (`"cap-height"` / `"baseline"`),
+     leaving display math (`block: true`) and user edge overrides intact.
+   - Added `show table: set par(justify: false)` as a default so justified body
+     prose does not stretch narrow table cells while keeping user overrides
+     straightforward.
+   - Added regression example [`examples/inline-frac-table.typ`](examples/inline-frac-table.typ).
 
-2. **Complete font theming (`src/lib.typ`, `src/theorems.typ`, `src/visual.typ`)**
-   - `scholia(fonts: ...)` currently only reaches body, math, headings, and the
-     footer. Pass resolved font overrides via state to `note`, `whisper`,
-     `sidenote`, `TODO`, `cover`, `knot-style`, and `label-it`, which still read
-     `default-fonts` directly.
+2. **Complete font theming (`src/fonts.typ`, `src/lib.typ`, `src/theorems.typ`, `src/visual.typ`) (done)**
+   - Added `active-fonts` state in `src/fonts.typ` and updated `resolve-fonts`
+     to validate role keys/types and accept font strings, Typst font descriptor
+     dicts `(name: ..., covers: ...)`, or arrays of them while preserving defaults.
+   - Propagated `active-fonts` across every component (`note`, `whisper`,
+     `sidenote`, `recall`, `TODO`, `cover`, `knot-style`, `label-it`, `proof`,
+     `block-head`, `trigger`, `yourturn`, `answer`, `solution`, headers,
+     footers, and headings) so no component reads `default-fonts` directly.
+   - Added regression example [`examples/font-theming.typ`](examples/font-theming.typ).
 
-3. **Run-in subheadings (`src/lib.typ`)**
-   - Level 2 and 3 headings are currently styled blocks rather than true run-in
-     headings (see `README.md` known limitations).
+3. **Run-in subheadings (`src/lib.typ`) (done)**
+   - Implemented true run-in level-2 and level-3 headings via `_apply-runin`
+     signalling the outer default `heading` show rules through `_runin-active`
+     without wrapping the following paragraph body (using a zero-height sticky
+     spacer block for spacing and book-mode first-line-indent reset), so
+     mid-paragraph inline nodes (`counter.step()`, `state.update()`,
+     `quote(block: false)`, `metadata`, styled spans) never split a paragraph
+     mid-line, downstream `#show heading.where(level: 2/3)` rules keep priority,
+     and no `metadata(...)` is injected into `query(metadata)`.
+   - Preserves labels on all `styled` nodes, sequences, and child elements
+     (never unwrapping or reconstructing labelled wrappers), plus numbering,
+     `outline()` visibility, native `@label` cross-references, `#include`
+     streams, multi-paragraph `#set` `styled` scopes, leading transparent nodes
+     and inline quotes, `heading.offset` effective levels, terminal punctuation
+     checks (including `raw.text`, fullwidth `；`, and empty unnumbered
+     headings), flush-left run-in alignment in `prose: "book"` mode, and
+     sticky-block fallbacks before non-paragraph blocks (consecutive headings,
+     lists, enums, tables, figures/knots, callouts, block quotes, display math,
+     raw blocks, or end of document).
+   - Made `figure.where(kind: "frame")` breakable in `src/theorems.typ` so long
+     `Remark` and boxed knots paginate cleanly across pages.
+   - Added regression example [`examples/runin-headings.typ`](examples/runin-headings.typ).
 
-4. **Optional workbook ergonomics (evaluate for `1.0`)**
-   - Optional flag or margin preset for wider pages without `marginalia` side
-     margins and with custom page headers.
-   - Consider whether thin `answer` / `solution` helpers belong in the package
-     or stay as downstream aliases to `yourturn`.
+4. **Optional workbook ergonomics (`src/lib.typ`) (done)**
+   - Added `layout: "marginalia" | "wide" | "workbook"` (default `"marginalia"`),
+     `margin: auto` (applied in wide/workbook mode, defaulting to symmetric
+     `(x: 2cm, top: 2.2cm, bottom: 2.2cm)`, and asserted as `auto` under
+     `"marginalia"`), and `header: auto` (default,
+     preserving any inherited outer `#set page(header: ...)`), `header: none`
+     (explicit suppression), or custom content/string/`(palette, fonts) => content`
+     callback (always hidden on `cover`), with explicit `assert` validation on
+     `theme`, `prose`, `layout`, `margin`, `header`, and `fonts`.
+   - Added `active-layout` state so `sidenote` and `recall` degrade gracefully to
+     quiet bordered aside blocks when `marginalia` is disabled.
+   - Evaluated `answer` / `solution` aliases and implemented them as thin wrappers
+     over `yourturn(body, title: ...)` (`Answer.` / `Solution.`). Rationale:
+     downstream `#let answer(body) = yourturn(body)` kept a hardcoded `"Your turn."`
+     label, whereas exposing `title:` on `yourturn` adds minimal surface area,
+     reuses the exact active-layer box and theme state, and remains safely
+     shadowable by downstream files.
+   - Added regression example [`examples/workbook-wide.typ`](examples/workbook-wide.typ).
 
 5. **Next Typst Universe release**
    - Bundle the `37e167f` metadata update (`EY2234 <@Eryc123Y>` in `typst.toml`,
-     cleaned `LICENSE`) with the next substantive release PR to `typst/packages`.
+     cleaned `LICENSE`) together with all completed backlog items (inline-fraction
+     bounds and table defaults, complete font theming, true run-in subheadings,
+     and wide/workbook ergonomics) in the next substantive release PR to
+     `typst/packages`.
