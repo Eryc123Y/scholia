@@ -1,7 +1,7 @@
 ---
 name: fill-in-notes
 description: >-
-  Turn a textbook chapter, lecture, or paper into beautiful "fill-in" study notes —
+  Turn a textbook chapter, lecture, or paper into beautiful "fill-in" study notes,
   written to be READ (clean statements, intuition) yet engineered to be FILLED
   (blanks, proof skeletons, "your turn" computations) so the reader learns by
   active recall. Notes are typeset with the Scholia Typst package in this repo.
@@ -13,7 +13,7 @@ description: >-
   with every detail spelled out (that kills the active layer).
 ---
 
-# Fill-in notes — the Scholia method (Typst)
+# Fill-in notes: the Scholia method (Typst)
 
 Produce study notes that a learner both **reads** (passive intake) and **fills**
 (active recall). The source is the answer key; the notes are the scaffold. Lead with
@@ -22,13 +22,14 @@ a *spine* (one organizing idea) so a chapter becomes a single story, not a trans
 ## Pipeline
 
 1. **Read the source; find the spine.** Skim the chapter/PDF, then name the ONE
-   organizing idea and reorganize around it — a dictionary, an engine list, a single
+   organizing idea and reorganize around it: a dictionary, an engine list, or a single
    theorem the rest orbits. Do **not** transcribe section by section if a better shape
-   exists. (Concentration → "8 engines"; Nonlinear Algebra → the algebra↔geometry
+   exists. (Concentration -> "8 engines"; Nonlinear Algebra -> the algebra/geometry
    dictionary.)
 2. **Scaffold.** Create a `.typ` that opens with
-   `#import "@preview/scholia:0.1.0": *` then `#show: scholia` (options:
-   `prose: "notes"|"book"`, `fonts:`).
+   `#import "@preview/scholia:0.2.0": *` then `#show: scholia` (options:
+   `theme: "light"|"dark"`, `prose: "notes"|"book"`, `layout: "marginalia"|"wide"|"workbook"`,
+   `margin:`, `header:`, `fonts:`).
    Put the master spine on the front page (a cheat-table / map, partly blank), then
    `#include` one file per section under `sections/`.
 3. **Draft each section in the Scholia grammar** (see the table below).
@@ -38,7 +39,7 @@ a *spine* (one organizing idea) so a chapter becomes a single story, not a trans
    traps (math is Typst syntax, not LaTeX). Rasterize a page
    (`typst compile main.typ "p-{p}.png" --ppi 150`) and read it back before declaring done.
 
-## The Scholia grammar — what goes where
+## The Scholia grammar: what goes where
 
 | beat | device | role |
 |---|---|---|
@@ -46,11 +47,11 @@ a *spine* (one organizing idea) so a chapter becomes a single story, not a trans
 | when to use it | `trigger[…]` | a cue line |
 | sub-heading | `block-head[…]` | quiet section lead |
 | quick-reference | native `table(…)` | the cheat-sheet / dictionary |
-| definition | `definition[name][…]` (teal knot) | state it, **blank a key clause** with `fillin()` |
-| result | `theorem`/`lemma`/`proposition`/`corollary` (blue knot) | state in full (read) |
+| definition | `definition[name][…]` / `axiom` / `assumption` / `notation` (teal knot) | state it, **blank a key clause** with `fillin()` |
+| result | `theorem`/`lemma`/`proposition`/`corollary`/`conjecture`/`claim` (blue knot) | state in full (read) |
 | proof | `proof[… #TODO[step]]` | skeleton; the learner fills the step |
 | worked instance | `example[name][…]` (amber knot) | setup given |
-| do-it-yourself | `yourturn[… #workspace(n: 3)]` | the active zone; the example, restaged |
+| do-it-yourself | `yourturn[… #workspace(n: 3)]` / `answer[…]` / `solution[…]` | the active zone; the example, restaged |
 | margin note | `sidenote[…]` · `recall[…]` | a side annotation; `recall` is the `?` active-recall preset |
 | cross-reference | `<thm:x>` … `@thm:x` | label a knot, refer back (native) |
 
@@ -65,7 +66,7 @@ Full command reference: `reference/commands.md`.
   bold auto-numbers are local to the notes.
 
 ## See also
-- `../examples/example.typ` — the worked showcase ("Descent"): every device in one
+- `../examples/example.typ`: the worked showcase ("Descent"), every device in one
   self-contained mini-chapter. Compile it directly (light `notes` by default;
   uncomment `theme: "dark"` / `prose: "book"` at the top for the other modes).
-- `../README.md` — install, the toolkit table, and known gaps vs. the LaTeX original.
+- `../README.md`: install, the toolkit table, and options reference.

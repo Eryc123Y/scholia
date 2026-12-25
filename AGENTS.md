@@ -79,9 +79,10 @@ release (current `0.1.0` works well in daily use):
      shadowable by downstream files.
    - Added regression example [`examples/workbook-wide.typ`](examples/workbook-wide.typ).
 
-5. **Next Typst Universe release**
-   - Bundle the `37e167f` metadata update (`EY2234 <@Eryc123Y>` in `typst.toml`,
-     cleaned `LICENSE`) together with all completed backlog items (inline-fraction
-     bounds and table defaults, complete font theming, true run-in subheadings,
-     and wide/workbook ergonomics) in the next substantive release PR to
-     `typst/packages`.
+5. **Next Typst Universe release (`0.2.0`)**
+   - `0.2.0` manifest, `CHANGELOG.md`, CI workflow, and all package imports are
+     prepared on `main`, bundling the `37e167f` metadata update (`EY2234 <@Eryc123Y>`
+     in `typst.toml`, cleaned `LICENSE`) together with all completed backlog items
+     (new theorem knots, inline-fraction bounds and table defaults, complete font
+     theming, true run-in subheadings, and wide/workbook ergonomics) for the
+     `typst/packages` release PR.

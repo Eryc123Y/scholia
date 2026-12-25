@@ -1,6 +1,6 @@
 // Color palettes + active-theme state.
 // Two cards switch seamlessly via `scholia.with(theme: "light" | "dark")`.
-// Scheme: "cool modern STEM" — blue (theorem) / teal (definition) / amber (example).
+// Scheme: "cool modern STEM": blue (theorem) / teal (definition) / amber (example).
 //
 // Roles: bg (page) · ink (body) · muted (secondary) · hairline (faint rules) ·
 //        thm/def/eg (knot accents) · rule (section rule) · tag · keyword.

@@ -3,9 +3,9 @@
 // standalone fallback before non-paragraph blocks.
 // To compile against a local checkout without modifying this import:
 //   mkdir -p /tmp/scholia-pkg/preview/scholia
-//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.1.0
+//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.2.0
 //   typst compile --package-path /tmp/scholia-pkg examples/runin-headings.typ
-#import "@preview/scholia:0.1.0": *
+#import "@preview/scholia:0.2.0": *
 
 #show: scholia.with(
   prose: "book",

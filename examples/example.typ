@@ -1,6 +1,6 @@
-// example.typ — the Scholia showcase. Compile THIS file to see every device.
+// example.typ: the Scholia showcase. Compile THIS file to see every device.
 // For dark or book mode, uncomment an option below (mirrors template/main.typ).
-#import "@preview/scholia:0.1.0": *
+#import "@preview/scholia:0.2.0": *
 
 #show: scholia.with(
   // theme: "dark",   // light (default) | dark (slate)
@@ -42,7 +42,7 @@ that hold throughout without being repeated.
   bounded below: a minimiser $x^*$ exists so that $f^* > -infinity$.
 ]
 
-#sidenote[Non-differentiable convex $f$ needs *subgradients* — the subject of a later notebook.]
+#sidenote[Non-differentiable convex $f$ needs *subgradients*, the subject of a later notebook.]
 
 #recall[Why must we assume $f^* > -infinity$? Give a convex $f$ for which it fails.]
 
@@ -54,7 +54,7 @@ that hold throughout without being repeated.
 = Convex Functions
 
 A function is #keyword[convex] when its graph never climbs above any of its chords.
-That single picture — a bowl with no false bottoms — is why some optimisation is easy
+That single picture (a bowl with no false bottoms) is why some optimisation is easy
 and the rest is a fight to make problems look like this one.
 
 #note[
@@ -68,7 +68,7 @@ and the rest is a fight to make problems look like this one.
   It is #keyword[strictly convex] when the inequality is strict for $x != y, lambda in (0,1)$.
 ] <def:convex>
 
-#recall[Which way does the inequality face — and what becomes of it for concave $f$?]
+#recall[Which way does the inequality face, and what becomes of it for concave $f$?]
 
 == The first-order picture
 
@@ -82,7 +82,7 @@ global _underestimate_ of the function.
 
 #block-head[Reading the gradient]
 The gradient $nabla f(x)$ is the slope of the best linear underestimate at $x$.
-A point where $nabla f(x) = 0$ is therefore not merely flat — by @lem:fo it is a
+A point where $nabla f(x) = 0$ is therefore not merely flat; by @lem:fo it is a
 *global* minimum. Convexity turns a local check into a global guarantee.
 
 #trigger[Reach for @lem:fo whenever you must turn "it's convex" into an inequality.]
@@ -101,7 +101,7 @@ A point where $nabla f(x) = 0$ is therefore not merely flat — by @lem:fo it is
   $ ||nabla f(x) - nabla f(y)|| <= L ||x - y|| quad "for all" x, y. $
 ] <def:smooth>
 
-Two assumptions now sit on the table — convex (a global shape) and smooth (a local
+Two assumptions now sit on the table: convex (a global shape) and smooth (a local
 speed limit on gradients). Together they are exactly what a first-order method needs
 to make promises.
 
@@ -115,7 +115,7 @@ to make promises.
   Write the remainder $r(y) = f(y) - f(x) - nabla f(x)^top(y-x)$ as an integral.
 
   #claim[
-    $r(y) = integral_0^1 [nabla f(x + t(y-x)) - nabla f(x)]^top (y-x) d t.$
+    $ r(y) = integral_0^1 [nabla f(x + t(y-x)) - nabla f(x)]^top (y-x) dif t. $
   ]
 
   Apply the triangle inequality, then bound the bracketed gradient difference
@@ -127,7 +127,7 @@ to make promises.
   On a convex, $L$-smooth $f$, gradient descent $x_(t+1) = x_t - eta nabla f(x_t)$
   with step $eta = 1 slash L$ satisfies
   $ f(x_t) - f^* <= (||x_0 - x^*||^2) / (2 eta t). $
-  Bounded suboptimality, no luck required — it leans on @thm:descent and @lem:fo.
+  Bounded suboptimality, no luck required; it leans on @thm:descent and @lem:fo.
 ] <cor:rate>
 
 The cost of each assumption is legible in the rate it buys:
@@ -138,7 +138,7 @@ The cost of each assumption is legible in the rate it buys:
   table.header[#label-it[assumptions]][#label-it[rate of $f(x_t) - f^*$]],
   table.hline(stroke: 0.4pt),
   [convex + $L$-smooth], [$O(1 slash t)$],
-  [$mu$-strongly convex + $L$-smooth], [$O((1 - mu slash L)^t)$ — linear],
+  [$mu$-strongly convex + $L$-smooth], [$O((1 - mu slash L)^t)$, linear],
 )
 
 #proposition[strong convexity buys speed][
@@ -150,7 +150,7 @@ The cost of each assumption is legible in the rate it buys:
   No deterministic first-order method on convex, $L$-smooth objectives can achieve
   convergence faster than $O(1 slash t)$ per gradient query without momentum.
   #whisper[Nesterov's accelerated gradient achieves $O(1 slash t^2)$ under the same
-  assumptions — suggesting the tight lower bound is below $O(1 slash t)$. The exact
+  assumptions, suggesting the tight lower bound is below $O(1 slash t)$. The exact
   constant is still an active research question.]
 ]
 
@@ -176,6 +176,6 @@ but the rate slows to $O(1 slash sqrt(t))$.]
 
 #remark[
   Replace $nabla f$ with any unbiased gradient estimate and the same convergence
-  machinery survives in expectation — the quiet engine inside essentially every modern
+  machinery survives in expectation: the quiet engine inside essentially every modern
   learning system.
 ]
