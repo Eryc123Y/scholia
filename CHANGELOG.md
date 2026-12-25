@@ -2,9 +2,6 @@
 
 ## 0.2.0
 
-- Add five theorem-like knot environments (`axiom`, `assumption`, `notation`,
-  `conjecture`, and `claim`) alongside the original seven knots, sharing the
-  section-tied counter and native `@label` cross-references.
 - Expand inline equations containing stacked fractions (`math.frac`) to glyph
   bounds (`top-edge: "bounds"`, `bottom-edge: "bounds"`) when active text edges
   are at Typst's defaults, preventing line-to-line collisions while leaving
@@ -31,6 +28,8 @@
 ## 0.1.0
 
 - Initial Typst Universe release: STEM study-notes template with light and dark
-  palettes, `notes` and `book` prose presets, `frame-it` theorem knots,
-  `marginalia` side notes and `recall` prompts, `fillin` blanks, `TODO` proof
-  gaps, and `yourturn` active-recall workspaces.
+  palettes, `notes` and `book` prose presets, twelve section-tied `frame-it`
+  theorem knots (`theorem`, `lemma`, `proposition`, `corollary`, `conjecture`,
+  `claim`, `definition`, `axiom`, `assumption`, `notation`, `example`, and
+  `remark`), `marginalia` side notes and `recall` prompts, `fillin` blanks,
+  `TODO` proof gaps, and `yourturn` active-recall workspaces.

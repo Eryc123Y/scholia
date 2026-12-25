@@ -27,8 +27,9 @@ compile_strict() {
   local src="$1"
   local dst="$2"
   shift 2
+  local pkg_path="${PKG_PATH:-$TMPD/pkg}"
   local err
-  if ! err="$("$TYPST_BIN" compile ${FONT_FLAGS[@]+"${FONT_FLAGS[@]}"} "$@" --package-path "$TMPD/pkg" "$src" "$dst" 2>&1)"; then
+  if ! err="$("$TYPST_BIN" compile ${FONT_FLAGS[@]+"${FONT_FLAGS[@]}"} "$@" --package-path "$pkg_path" "$src" "$dst" 2>&1)"; then
     echo "FAIL: compile error for $src:" >&2
     echo "$err" >&2
     exit 1
@@ -416,7 +417,7 @@ EOF
     echo "FAIL: expected validation error for $opt" >&2
     exit 1
   else
-    echo "$out" | grep -qF "$expect" || { echo "FAIL: wrong message for $opt: $out" >&2; exit 1; }
+    [[ "$out" == *"$expect"* ]] || { echo "FAIL: wrong message for $opt: $out" >&2; exit 1; }
   fi
 done
 echo "OK: all 8 negative validation asserts"
@@ -516,30 +517,43 @@ PY
 
 echo "=== Package manifest, README sample, isolated init, and compliance audit ==="
 awk '/^```typ$/ && !done {in_code=1; next} /^```$/ && in_code {in_code=0; done=1; next} in_code {print}' "$ROOT/README.md" > "$TMPD/readme-sample.typ"
+[[ -s "$TMPD/readme-sample.typ" ]] || { echo "FAIL: empty README sample" >&2; exit 1; }
 compile_strict "$TMPD/readme-sample.typ" "$TMPD/out/readme-sample.pdf"
 echo "OK: README sample compiled"
 
 SHIP_DIR="$TMPD/isolated/preview/scholia/$PKG_VERSION"
-mkdir -p "$SHIP_DIR"
-cp "$ROOT/typst.toml" "$ROOT/LICENSE" "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$ROOT/thumbnail.png" "$SHIP_DIR/"
-cp -R "$ROOT/src" "$ROOT/template" "$SHIP_DIR/"
+python3 - "$ROOT" "$SHIP_DIR" << 'PY'
+import pathlib, shutil, subprocess, sys, tomllib
+root = pathlib.Path(sys.argv[1])
+ship = pathlib.Path(sys.argv[2])
+manifest = tomllib.loads((root / "typst.toml").read_text(encoding="utf-8"))
+excludes = set(manifest["package"].get("exclude", []))
+tracked = subprocess.check_output(["git", "-C", str(root), "ls-files"], text=True).splitlines()
+for rel in tracked:
+    if rel.startswith("."):
+        continue
+    top = rel.split("/", 1)[0]
+    if rel in excludes or top in excludes:
+        continue
+    dst = ship / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(root / rel, dst)
+PY
 INIT_DIR="$TMPD/fresh-init"
 TYPST_PACKAGE_PATH="$TMPD/isolated" "$TYPST_BIN" init "@preview/scholia:$PKG_VERSION" "$INIT_DIR" >/dev/null
-"$TYPST_BIN" compile ${FONT_FLAGS[@]+"${FONT_FLAGS[@]}"} --package-path "$TMPD/isolated" "$INIT_DIR/main.typ" "$TMPD/out/fresh-init.pdf" 2>"$TMPD/init.err"
-if [ -s "$TMPD/init.err" ]; then
-  compile_strict "$INIT_DIR/main.typ" "$TMPD/out/fresh-init.pdf"
-fi
+PKG_PATH="$TMPD/isolated" compile_strict "$INIT_DIR/main.typ" "$TMPD/out/fresh-init.pdf" --root "$INIT_DIR"
 echo "OK: isolated typst init and compile"
 
-[[ "$(wc -c < "$ROOT/thumbnail.png")" -le 3145728 ]] || { echo "FAIL: thumbnail size exceeds 3 MiB" >&2; exit 1; }
-read -r TW TH <<<"$(file "$ROOT/thumbnail.png" | sed -nE 's/.*PNG image data, ([0-9]+) x ([0-9]+).*/\1 \2/p')"
-[[ "$TW" -ge 1080 || "$TH" -ge 1080 ]] || { echo "FAIL: thumbnail dimensions ($TW x $TH)" >&2; exit 1; }
-echo "OK: thumbnail bounds (${TW}x${TH})"
-
 python3 - "$ROOT" "$PKG_VERSION" << 'PY'
-import pathlib, re, subprocess, sys
+import pathlib, re, struct, subprocess, sys
 root = pathlib.Path(sys.argv[1])
 pkg_ver = sys.argv[2]
+thumb = (root / "thumbnail.png").read_bytes()
+assert len(thumb) <= 3145728, f"thumbnail size {len(thumb)} exceeds 3 MiB"
+assert thumb[:8] == b"\x89PNG\r\n\x1a\n" and thumb[12:16] == b"IHDR", "thumbnail is not a valid PNG"
+tw, th = struct.unpack(">II", thumb[16:24])
+assert max(tw, th) >= 1080, f"thumbnail dimensions {tw}x{th} below 1080px longest edge"
+print(f"OK: thumbnail bounds ({tw}x{th})")
 tracked = subprocess.check_output(["git", "-C", str(root), "ls-files"], text=True).splitlines()
 emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 ai_re = re.compile(r"Co-Authored-By|Generated with", re.I)
