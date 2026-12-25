@@ -3,9 +3,9 @@
 // graceful sidenote/recall fallback without the marginalia side column.
 // To compile against a local checkout without modifying this import:
 //   mkdir -p /tmp/scholia-pkg/preview/scholia
-//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.1.0
+//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.2.0
 //   typst compile --package-path /tmp/scholia-pkg examples/workbook-wide.typ
-#import "@preview/scholia:0.1.0": *
+#import "@preview/scholia:0.2.0": *
 
 #show: scholia.with(
   layout: "workbook", // alias for "wide": symmetric margins, no marginalia column

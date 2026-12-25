@@ -2,9 +2,9 @@
 // display-math preservation, and non-justified table typography.
 // To compile against a local checkout without modifying this import:
 //   mkdir -p /tmp/scholia-pkg/preview/scholia
-//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.1.0
+//   ln -sfn "$PWD" /tmp/scholia-pkg/preview/scholia/0.2.0
 //   typst compile --package-path /tmp/scholia-pkg examples/inline-frac-table.typ
-#import "@preview/scholia:0.1.0": *
+#import "@preview/scholia:0.2.0": *
 
 #show: scholia.with(
   // theme: "dark",   // light (default) | dark (slate)

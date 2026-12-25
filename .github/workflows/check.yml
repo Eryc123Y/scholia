@@ -1,0 +1,29 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        font-flags: ["", "--ignore-system-fonts"]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pdftotext for layout regression assertions
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - uses: typst-community/setup-typst@v5
+        with:
+          typst-version: "0.15.1"
+      - name: Run full regression and package hygiene suite
+        run: scripts/check-regressions.sh ${{ matrix.font-flags }}

@@ -1,4 +1,4 @@
-#import "@preview/scholia:0.1.0": *
+#import "@preview/scholia:0.2.0": *
 
 #show: scholia.with(
   // theme: "dark",   // light (default) | dark (slate)
@@ -18,7 +18,7 @@
 
 #note[
 Intuition first: say what this is really about, in your own words. This layer is
-written to be *read* — the formal layer below is written to be *filled*.
+written to be *read*; the formal layer below is written to be *filled*.
 ]
 
 #definition[a term][

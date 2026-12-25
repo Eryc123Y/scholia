@@ -9,12 +9,12 @@ Most notes are read-only and forgotten by the next page. Scholia typesets the
 *active* layer too: statements and intuition to take in, blanks and proof-skeletons
 to work out. The source is your answer key.
 
-> Start a new notebook with `typst init @preview/scholia`, or import the library:
+> Start a new notebook with `typst init @preview/scholia:0.2.0`, or import the library:
 
 ## Use
 
 ```typ
-#import "@preview/scholia:0.1.0": *
+#import "@preview/scholia:0.2.0": *
 
 // options: theme · prose · layout · margin · header · fonts
 #show: scholia
